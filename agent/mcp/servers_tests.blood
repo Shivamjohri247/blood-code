@@ -14,13 +14,31 @@ priv struct TestInitializeParams {
 }
 
 test "load_mcp_config parses servers map" {
-    provide { std.sys.MemFs() } {
-        let home: str = "/tmp/mcp_cfg"
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp/mcp_cfg_test")
+        let home: str = "/tmp/mcp_cfg_test"
         try { std.sys.Fs.make_dir_all(std.path.join_in(std.path.host_flavor(), home, ".blood-code"))? } catch { _ => () }
         let cfg_path: str = std.path.join_in(std.path.host_flavor(), home, ".blood-code/mcp.json")
         try { std.sys.write_text(cfg_path, "{\"servers\":{\"demo\":{\"command\":\"python\",\"args\":[\"-m\",\"demo\"]}}}")? } catch { _ => () }
-        let cfg: McpConfig = try { std.json.decode<McpConfig>("{\"servers\":{\"demo\":{\"command\":\"python\",\"args\":[\"-m\",\"demo\"]}}}")? } catch { _ => McpConfig { servers: std.Map.new() } }
-        assert cfg.servers.get_cloned_str("demo") is .Some(_)
+        let cfg: McpConfig = load_mcp_config()
+        match cfg.servers.get_cloned_str("demo") {
+            .Some(s) => {
+                assert s.command == "python"
+                assert s.args.len() == 2u64
+                assert s.args[0] == "-m"
+                assert s.args[1] == "demo"
+            }
+            .None => assert false
+        }
+    }
+}
+
+test "load_mcp_config returns empty config when file is missing" {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp/mcp_cfg_missing")
+        let cfg: McpConfig = load_mcp_config()
+        assert cfg.servers.get_cloned_str("demo") is .None
+        assert cfg.servers.keys_view().len() == 0u64
     }
 }
 
