@@ -17,7 +17,7 @@ priv fn run(fixture: str) -> Vec<agent.LlmEvent> {
     let st: AnthropicState = AnthropicState { block_ids: [] }
     let out: Vec<agent.LlmEvent> = []
     loop {
-        match try { p.step(src, mut at)? } catch { _ => Option<http.SseEvent>.None } {
+        match try { p.step(src, mut at)? } catch { http.BadReply { .. } => Option<http.SseEvent>.None } {
             .Some(ev) => {
                 let evs: Vec<agent.LlmEvent> = translate_anthropic(mut st, ev)
                 for e in evs { out.push(e.clone()) }

@@ -1,0 +1,157 @@
+namespace agent
+
+pub struct OpenAiConfig { pub api_key: str, pub model: str, pub base_url: str, pub referer: str }
+
+pub struct OpenAiState { pub slot_idx: Vec<u64> = [], pub slot_ids: Vec<str> = [] }
+
+priv fn slot_id_of(st: OpenAiState, idx: u64) -> str {
+    let k: u64 = 0u64
+    loop {
+        if k >= st.slot_idx.len() { return "" }
+        if st.slot_idx[k] == idx { return st.slot_ids[k].clone() }
+        k = k + 1u64
+    }
+}
+
+pub fn translate_openai(mut st: OpenAiState, ev: http.SseEvent) -> Vec<agent.LlmEvent> {
+    let out: Vec<agent.LlmEvent> = []
+    if ev.data == "[DONE]" {
+        out.push(agent.LlmEvent.MessageStop)
+        return out
+    }
+    if ev.data == "" { return out }
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(ev.data))
+    match opt_field(c, "choices") {
+        .Some(chs) => {
+            let choice: std.json.Cursor = try { chs.index(0)? } catch { std.json.Bad { .. } => std.json.Cursor.new(std.bytes.of_str("{}")) }
+            match opt_field(choice, "delta") {
+                .Some(d) => {
+                    match opt_field(d, "content") {
+                        .Some(ct) => { let txt: str = try { ct.as_str()? } catch { std.json.Bad { .. } => "" }; if txt != "" { out.push(agent.LlmEvent.TextDelta { text: txt }) } }
+                        .None => {}
+                    }
+                    match opt_field(d, "tool_calls") {
+                        .Some(tcs) => {
+                            let tcs = tcs
+                            loop {
+                                let item: Option<std.json.Cursor> = try { tcs.next_elem()? } catch { std.json.Bad { .. } => Option<std.json.Cursor>.None }
+                                match item {
+                                    .None => break ()
+                                    .Some(tc) => {
+                                        let tidx: u64 = cursor_u64(tc, "index")
+                                        let id: str = cursor_str(tc, "id")
+                                        let fname: str = ""
+                                        let args: str = ""
+                                        match opt_field(tc, "function") {
+                                            .Some(f) => {
+                                                fname = cursor_str(f, "name")
+                                                args = cursor_str(f, "arguments")
+                                            }
+                                            .None => {}
+                                        }
+                                        if id != "" {
+                                            st.slot_idx.push(tidx)
+                                            st.slot_ids.push(id.clone())
+                                            out.push(agent.LlmEvent.ToolUseStart { id: id.clone(), name: fname })
+                                            if args != "" { out.push(agent.LlmEvent.ToolInputJson { id: id, partial: args }) }
+                                        } else {
+                                            let tid: str = slot_id_of(st, tidx)
+                                            if tid != "" && args != "" { out.push(agent.LlmEvent.ToolInputJson { id: tid.clone(), partial: args }) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .None => {}
+                    }
+                }
+                .None => {}
+            }
+            let fr: str = cursor_str(choice, "finish_reason")
+            if fr != "" { out.push(agent.LlmEvent.MessageDelta { stop_reason: fr }) }
+        }
+        .None => {}
+    }
+    out
+}
+
+pub fn build_request_openai(req: agent.TurnRequest) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str("{\"model\":")
+    std.json.push_str(mut out, req.model)
+    out.push_str(",\"stream\":true,\"messages\":[")
+    let first: bool = true
+    if req.system != "" {
+        out.push_str("{\"role\":\"system\",\"content\":")
+        std.json.push_str(mut out, req.system)
+        out.push_str("}")
+        first = false
+    }
+    build_messages_openai(mut out, req.messages, first)
+    out.push_str("]")
+    if req.tools.len() > 0u64 {
+        out.push_str(",\"tools\":[")
+        let tf: bool = true
+        for t in req.tools {
+            if !tf { out.push_str(",") }
+            tf = false
+            out.push_str("{\"type\":\"function\",\"function\":{\"name\":")
+            std.json.push_str(mut out, t.name)
+            out.push_str(",\"description\":")
+            std.json.push_str(mut out, t.description)
+            out.push_str(",\"parameters\":")
+            out.push_str(t.schema)
+            out.push_str("}}")
+        }
+        out.push_str("]")
+    }
+    out.push_str("}")
+    out.into_str_lossy()
+}
+
+priv fn build_messages_openai(mut out: std.bytes.Bytes, msgs: Vec<agent.Msg>, first_in: bool) {
+    let first: bool = first_in
+    for m in msgs {
+        match m {
+            agent.Msg.User { text } => {
+                if !first { out.push_str(",") }
+                first = false
+                out.push_str("{\"role\":\"user\",\"content\":")
+                std.json.push_str(mut out, text)
+                out.push_str("}")
+            }
+            agent.Msg.Assistant { text, calls } => {
+                if !first { out.push_str(",") }
+                first = false
+                out.push_str("{\"role\":\"assistant\",\"content\":")
+                if text == "" { out.push_str("null") } else { std.json.push_str(mut out, text) }
+                if calls.len() > 0u64 {
+                    out.push_str(",\"tool_calls\":[")
+                    let cf: bool = false
+                    for c in calls {
+                        if cf { out.push_str(",") }
+                        cf = true
+                        out.push_str("{\"id\":")
+                        std.json.push_str(mut out, c.id)
+                        out.push_str(",\"type\":\"function\",\"function\":{\"name\":")
+                        std.json.push_str(mut out, c.name)
+                        out.push_str(",\"arguments\":")
+                        std.json.push_str(mut out, c.input)
+                        out.push_str("}}")
+                    }
+                    out.push_str("]")
+                }
+                out.push_str("}")
+            }
+            agent.Msg.ToolResult { call_id, content, is_error } => {
+                if !first { out.push_str(",") }
+                first = false
+                out.push_str("{\"role\":\"tool\",\"tool_call_id\":")
+                std.json.push_str(mut out, call_id)
+                out.push_str(",\"content\":")
+                std.json.push_str(mut out, content)
+                out.push_str("}")
+            }
+        }
+    }
+}

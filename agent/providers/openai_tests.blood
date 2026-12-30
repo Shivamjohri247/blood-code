@@ -1,0 +1,89 @@
+namespace agent
+
+priv fn oai_sse(data: str) -> str {
+    let out: str = ""
+    std.text.push(mut out, "data: ")
+    std.text.push(mut out, data)
+    std.text.push(mut out, "\n\n")
+    out
+}
+
+priv fn oai_run(fixture: str) -> Vec<agent.LlmEvent> {
+    let p: http.SseParser = http.SseParser.new()
+    let src: Vec<u8> = std.bytes.of_str(fixture)
+    let at: u64 = 0u64
+    let st: OpenAiState = OpenAiState { slot_idx: [], slot_ids: [] }
+    let out: Vec<agent.LlmEvent> = []
+    loop {
+        match try { p.step(src, mut at)? } catch { http.BadReply { .. } => Option<http.SseEvent>.None } {
+            .Some(ev) => {
+                let evs: Vec<agent.LlmEvent> = translate_openai(mut st, ev)
+                for e in evs { out.push(e.clone()) }
+            }
+            .None => break ()
+        }
+    }
+    out
+}
+
+priv fn oai_texts(evs: Vec<agent.LlmEvent>) -> str {
+    let out: str = ""
+    for e in evs {
+        match e {
+            agent.LlmEvent.TextDelta { text } => { std.text.push(mut out, text) }
+            _ => {}
+        }
+    }
+    out
+}
+
+test "openai text stream joins content deltas and stops on finish_reason" {
+    let fixture: str = std.text.join([
+        oai_sse("{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello\"},\"finish_reason\":null}]}"),
+        oai_sse("{\"choices\":[{\"index\":0,\"delta\":{\"content\":\" world\"}}]}"),
+        oai_sse("{\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}"),
+        oai_sse("[DONE]"),
+    ], "")
+    let evs: Vec<agent.LlmEvent> = oai_run(fixture)
+    assert oai_texts(evs) == "Hello world"
+}
+
+test "openai tool_calls deltas group into one tool call" {
+    let fixture: str = std.text.join([
+        oai_sse("{\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"bash\",\"arguments\":\"{\\\"a\\\":\"}}]},\"finish_reason\":null}]}"),
+        oai_sse("{\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"1}\"}}]},\"finish_reason\":null}]}"),
+        oai_sse("{\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}"),
+        oai_sse("[DONE]"),
+    ], "")
+    let evs: Vec<agent.LlmEvent> = oai_run(fixture)
+    let starts: Vec<agent.CallStart> = []
+    let pairs: Vec<agent.PartialPair> = []
+    for e in evs {
+        match e {
+            agent.LlmEvent.ToolUseStart { id, name } => starts.push(agent.CallStart { id: id.clone(), name: name.clone() })
+            agent.LlmEvent.ToolInputJson { id, partial } => pairs.push(agent.PartialPair { id: id.clone(), text: partial.clone() })
+            _ => {}
+        }
+    }
+    let calls: Vec<agent.ToolCall> = agent.group_calls(starts, pairs)
+    assert calls.len() == 1u64
+    assert calls[0].id == "call_1" && calls[0].name == "bash" && calls[0].input == "{\"a\":1}"
+}
+
+test "openai build_request shapes body and stringifies arguments" {
+    let req: agent.TurnRequest = agent.TurnRequest {
+        model: "meta/llama-3.1-70b",
+        system: "",
+        messages: [
+            agent.Msg.User { text: "hi" },
+            agent.Msg.Assistant { text: "", calls: [agent.ToolCall { id: "c1", name: "bash", input: "{\"a\":1}" }] },
+            agent.Msg.ToolResult { call_id: "c1", content: "out", is_error: false },
+        ],
+        tools: [agent.ToolSpec { name: "bash", description: "run", schema: "{\"type\":\"object\"}" }],
+    }
+    let body: str = build_request_openai(req)
+    assert std.text.contains(body, "\"model\":\"meta/llama-3.1-70b\"")
+    assert std.text.contains(body, "\"role\":\"tool\",\"tool_call_id\":\"c1\"")
+    assert std.text.contains(body, "\"arguments\":\"{\\\"a\\\":1}\"")
+    assert std.text.contains(body, "\"parameters\":{\"type\":\"object\"}")
+}

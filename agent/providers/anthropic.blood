@@ -5,19 +5,19 @@ pub struct AnthropicConfig { pub api_key: str, pub model: str, pub base_url: str
 pub struct AnthropicState { pub block_ids: Vec<str> = [] }
 
 priv fn opt_field(c: std.json.Cursor, key: str) -> Option<std.json.Cursor> {
-    try { c.opt_field(key)? } catch { _ => Option.None }
+    try { c.opt_field(key)? } catch { std.json.Bad { .. } => Option.None }
 }
 
 priv fn cursor_str(c: std.json.Cursor, key: str) -> str {
     match opt_field(c, key) {
-        .Some(sub) => { let v: str = try { sub.as_str()? } catch { _ => "" }; v }
+        .Some(sub) => { let v: str = try { sub.as_str()? } catch { std.json.Bad { .. } => "" }; v }
         .None => ""
     }
 }
 
 priv fn cursor_u64(c: std.json.Cursor, key: str) -> u64 {
     match opt_field(c, key) {
-        .Some(sub) => { let v: u64 = try { sub.as_u64()? } catch { _ => 0u64 }; v }
+        .Some(sub) => { let v: u64 = try { sub.as_u64()? } catch { std.json.Bad { .. } => 0u64 }; v }
         .None => 0u64
     }
 }
