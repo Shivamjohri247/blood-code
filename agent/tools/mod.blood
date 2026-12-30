@@ -1,0 +1,39 @@
+namespace agent
+
+pub struct ToolError { pub detail: str }
+
+pub fn clamp_output(s: str) -> str {
+    if s.len() <= 4096u64 { return s.clone() }
+    let out: str = ""
+    for c in s.chars() {
+        std.text.push_scalar(mut out, c)
+        if out.len() >= 4096u64 { break () }
+    }
+    std.text.push(mut out, "...[truncated]")
+    out
+}
+
+priv fn require_str(c: std.json.Cursor, key: str) -> str fails { ToolError } {
+    match opt_field(c, key) {
+        .Some(sub) => {
+            let v: str = try { sub.as_str()? } catch { _ => fail ToolError { detail: "field '$key' is not a string" } }
+            v
+        }
+        .None => fail ToolError { detail: "missing field: $key" }
+    }
+}
+
+pub fn tool_specs() -> Vec<ToolSpec> {
+    let specs: Vec<ToolSpec> = []
+    specs.push(ToolSpec {
+        name: "bash",
+        description: "Run a shell command via /bin/sh -c and return its stdout and stderr.",
+        schema: "{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}",
+    })
+    specs
+}
+
+pub fn execute_tool(name: str, input: str) -> str needs { std.sys.Process } fails { ToolError } {
+    if name == "bash" { return try { tool_bash(input)? } catch { _ => fail ToolError { detail: "bash: tool error" } } }
+    fail ToolError { detail: "unknown tool: $name" }
+}

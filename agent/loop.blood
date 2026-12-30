@@ -1,0 +1,36 @@
+namespace agent
+
+pub struct LoopConfig { pub max_turns: u64 = 8u64 }
+
+pub struct LoopOutcome { pub history: Vec<Msg>, pub turns: u64, pub stop_reason: str }
+
+pub fn run_agent(req: TurnRequest, cfg: LoopConfig, on_event: |LlmEvent| -> bool) -> LoopOutcome needs { Provider, std.sys.Process } fails { ProviderError } {
+    let model: str = req.model
+    let system: str = req.system
+    let tools: Vec<ToolSpec> = req.tools
+    let history: Vec<Msg> = req.messages.clone()
+    let turns: u64 = 0u64
+    let stop_reason: str = ""
+    loop {
+        turns = turns + 1u64
+        let turn_req: TurnRequest = TurnRequest { model: model.clone(), system: system.clone(), messages: history.clone(), tools: tools.clone() }
+        let result: TurnResult = Provider.stream(turn_req, on_event)?
+        history.push(Msg.Assistant { text: result.text, calls: result.calls.clone() })
+        if result.calls.len() == 0u64 {
+            stop_reason = result.stop_reason
+            break ()
+        }
+        for call in result.calls {
+            let is_error: bool = false
+            let content: str = try { execute_tool(call.name, call.input)? } catch {
+                ToolError { detail } => { is_error = true; detail }
+            }
+            history.push(Msg.ToolResult { call_id: call.id.clone(), content: content, is_error: is_error })
+        }
+        if turns >= cfg.max_turns {
+            stop_reason = "max_turns"
+            break ()
+        }
+    }
+    LoopOutcome { history: history, turns: turns, stop_reason: stop_reason }
+}

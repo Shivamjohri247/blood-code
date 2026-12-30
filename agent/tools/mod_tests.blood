@@ -1,0 +1,18 @@
+namespace agent
+
+test "clamp_output passes short strings through unchanged" {
+    assert clamp_output("hello") == "hello"
+    assert clamp_output("") == ""
+}
+
+test "clamp_output truncates long strings and marks them" {
+    let big: str = ""
+    loop (i: u64 = 0u64) {
+        if i >= 3000u64 { break () }
+        std.text.push(mut big, "ab")
+        continue(i + 1u64)
+    }
+    let out: str = clamp_output(big)
+    assert out.contains("...[truncated]")
+    assert out != big
+}

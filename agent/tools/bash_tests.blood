@@ -1,0 +1,22 @@
+namespace agent
+
+test "bash tool echoes stdout" {
+    provide { std.sys.SystemProcess } {
+        let r: str = try { tool_bash("{\"command\":\"echo hi\"}")? } catch { _ => "" }
+        assert r.contains("hi")
+    }
+}
+
+test "bash tool captures stderr on nonzero exit" {
+    provide { std.sys.SystemProcess } {
+        let r: str = try { tool_bash("{\"command\":\"echo err 1>&2; exit 3\"}")? } catch { _ => "" }
+        assert r.contains("err")
+    }
+}
+
+test "bash tool requires a command field" {
+    provide { std.sys.SystemProcess } {
+        let detail: str = try { tool_bash("{}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("command")
+    }
+}

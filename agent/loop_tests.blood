@@ -1,0 +1,36 @@
+namespace agent
+
+test "run_agent: text-only turn ends immediately" {
+    provide { ScriptedProvider([StubTurn { text: "done", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess } {
+        let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "go" }], tools: [] }
+        let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |e| true)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+        assert outcome.turns == 1u64
+        assert outcome.stop_reason == "end_turn"
+        assert outcome.history.len() == 2u64
+    }
+}
+
+test "run_agent: a tool call executes and its result is fed back" {
+    provide { ScriptedProvider([
+        StubTurn { text: "", calls: [ToolCall { id: "c1", name: "bash", input: "{\"command\":\"echo done\"}" }], stop_reason: "tool_use" },
+        StubTurn { text: "all done", calls: [], stop_reason: "end_turn" },
+    ]), std.sys.SystemProcess } {
+        let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs() }
+        let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |e| true)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+        assert outcome.turns == 2u64
+        assert outcome.history.len() == 4u64
+        match outcome.history[2] {
+            Msg.ToolResult { content, .. } => assert content.contains("done")
+            _ => {}
+        }
+    }
+}
+
+test "run_agent: stops at max_turns" {
+    provide { ScriptedProvider([StubTurn { text: "", calls: [ToolCall { id: "c", name: "bash", input: "{\"command\":\"true\"}" }], stop_reason: "tool_use" }]), std.sys.SystemProcess } {
+        let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "loop" }], tools: tool_specs() }
+        let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 2u64 }, |e| true)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+        assert outcome.turns == 2u64
+        assert outcome.stop_reason == "max_turns"
+    }
+}

@@ -1,0 +1,20 @@
+namespace agent
+
+pub fn tool_bash(input: str) -> str needs { std.sys.Process } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let script: str = try { require_str(c, "command")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let cmd: std.sys.Command = std.sys.command("/bin/sh")
+    std.sys.arg(mut cmd, "-c")
+    std.sys.arg(mut cmd, script)
+    cmd.timeout_ns = 120000000000u64
+    let out: std.sys.Output = try { std.sys.Process.run(cmd)? } catch {
+        std.sys.Nonzero { output } => output
+        _ => fail ToolError { detail: "bash: process error" }
+    }
+    let result: str = out.stdout
+    if out.stderr != "" {
+        std.text.push(mut result, "\n[stderr]\n")
+        std.text.push(mut result, out.stderr)
+    }
+    clamp_output(result)
+}
