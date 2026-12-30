@@ -1,0 +1,40 @@
+namespace agent
+
+priv fn run_subagent_job(prompt: str, model: str, system: str, on_event: |LlmEvent| -> bool) -> str needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+    let inner_req: TurnRequest = TurnRequest {
+        model: model.clone(),
+        system: system.clone(),
+        messages: [Msg.User { text: prompt.clone() }],
+        tools: tool_specs_subagent(),
+        session_id: "",
+        session_dir: "",
+        cwd: "",
+    }
+    let inner_cfg: LoopConfig = LoopConfig { max_turns: 6u64 }
+    let outcome: LoopOutcome = try { run_agent(inner_req, inner_cfg, on_event)? } catch {
+        ProviderError.NoKey { provider } => fail ProviderError.NoKey { provider: provider }
+        ProviderError.Transport { detail } => fail ProviderError.Transport { detail: detail }
+        ProviderError.BadStatus { status, body } => fail ProviderError.BadStatus { status: status, body: body }
+        std.sys.IoError { .. } => fail ProviderError.Transport { detail: "subagent io error" }
+    }
+    let summary: str = ""
+    for m in outcome.history {
+        match m {
+            Msg.Assistant { text, .. } => { if text != "" { summary = text.clone() } }
+            _ => {}
+        }
+    }
+    if summary == "" { summary = "subagent completed" }
+    summary
+}
+
+pub fn run_subagent(prompt: str, model: str, system: str, on_event: |LlmEvent| -> bool) -> str needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+    let result: std.Result<str, ProviderError> = scope(max_concurrency = 1u64) {
+        let t = fork { run_subagent_job(prompt, model, system, on_event)? }
+        std.tasks.Task.join(move t)
+    }
+    match result {
+        std.Result.Ok { value } => value,
+        std.Result.Err { error } => fail error,
+    }
+}
