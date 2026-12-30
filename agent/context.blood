@@ -1,0 +1,21 @@
+namespace agent
+
+pub fn load_project_context(cwd: str) -> str needs { std.sys.Fs } {
+    let parts: Vec<str> = []
+    let cur: str = cwd.clone()
+    loop {
+        let agents_md: str = std.path.join_in(std.path.host_flavor(), cur, "AGENTS.md")
+        let claude_md: str = std.path.join_in(std.path.host_flavor(), cur, "CLAUDE.md")
+        for f in [agents_md, claude_md] {
+            let exists: bool = try { std.sys.Fs.exists(f)? } catch { _ => false }
+            if exists {
+                let text: str = try { std.sys.Fs.read_text(f)? } catch { _ => "" }
+                if text != "" { parts.push(text) }
+            }
+        }
+        let parent: str = try { std.path.parent_in(std.path.host_flavor(), cur)? } catch { _ => "" }
+        if parent == "" || parent == cur { break () }
+        cur = parent
+    }
+    std.text.join(parts, "\n\n")
+}

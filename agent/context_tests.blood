@@ -1,0 +1,12 @@
+namespace agent
+
+test "context loads AGENTS.md and CLAUDE.md from nested dirs" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp/ctx_tests/sub/deep")?
+        std.sys.write_text("/tmp/ctx_tests/AGENTS.md", "# agents")?
+        std.sys.write_text("/tmp/ctx_tests/sub/CLAUDE.md", "# claude")?
+        let r: str = load_project_context("/tmp/ctx_tests/sub/deep")
+        assert r.contains("# agents")
+        assert r.contains("# claude")
+    }
+}
