@@ -1,0 +1,6 @@
+namespace blood_code
+
+pub fn main() -> u8 needs { std.sys.Host } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${agent.hello()}\n")?
+    0u8
+}

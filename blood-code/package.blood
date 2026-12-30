@@ -1,0 +1,7 @@
+Package {
+    name: "blood-code"
+    version: "0.1.0"
+    src: "."
+    entry: "blood_code.main"
+    deps: [Dep { name: "agent", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}
