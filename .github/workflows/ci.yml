@@ -1,13 +1,22 @@
 name: ci
 
 on:
-  pull_request:
   push:
     branches: [main]
+  pull_request:
+    # docs-only changes don't affect the build; skip CI for them.
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ci:
@@ -17,16 +26,26 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: Install blood toolchain 0.0.27
-        run: |
-          blood toolchain install 0.0.27
-          blood toolchain default 0.0.27
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      # Installs the `blood` CLI (prebuilt Linux x86_64 binary from the
+      # anomalyco/blood release pinned by workspace.blood, currently 0.0.27),
+      # verifies its SHA-256 fail-closed, caches the toolchain and the
+      # package-lock deps, and puts `blood` on PATH.
+      # Source: blood docs/releasing.md ("Use a release in another repository")
+      # and .github/actions/setup-blood/action.yml in anomalyco/blood.
+      - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.27
+
       - name: Pin deps
         run: blood pkg lock
+
       - name: Type check
         run: blood check
+
       - name: Lint
         run: blood lint
+
       - name: Test
         run: blood test
+
+      - name: Build
+        run: blood build blood_code.main -o target/blood-code
