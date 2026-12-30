@@ -1,0 +1,27 @@
+namespace agent
+
+pub struct StubTurn { pub text: str = "", pub calls: Vec<ToolCall> = [], pub stop_reason: str = "end_turn" }
+
+pub layer ScriptedProvider(script: Vec<StubTurn>): agent.Provider {
+    fn stream(req: agent.TurnRequest, on_event: |agent.LlmEvent| -> bool) -> agent.TurnResult fails { agent.ProviderError } {
+        let turn_idx: u64 = 0u64
+        for m in req.messages {
+            match m {
+                agent.Msg.Assistant { .. } => turn_idx = turn_idx + 1u64
+                _ => {}
+            }
+        }
+        let idx: u64 = if turn_idx < script.len() { turn_idx } else { script.len() - 1u64 }
+        let turn: StubTurn = script[idx].clone()
+        on_event(agent.LlmEvent.MessageStart)
+        if turn.text != "" { on_event(agent.LlmEvent.TextDelta { text: turn.text.clone() }) }
+        for c in turn.calls {
+            on_event(agent.LlmEvent.ToolUseStart { id: c.id.clone(), name: c.name.clone() })
+            on_event(agent.LlmEvent.ToolInputJson { id: c.id.clone(), partial: c.input.clone() })
+            on_event(agent.LlmEvent.ToolUseStop { id: c.id.clone() })
+        }
+        on_event(agent.LlmEvent.MessageDelta { stop_reason: turn.stop_reason.clone() })
+        on_event(agent.LlmEvent.MessageStop)
+        agent.TurnResult { text: turn.text, calls: turn.calls, stop_reason: turn.stop_reason, input_tokens: 0u64, output_tokens: 0u64 }
+    }
+}
