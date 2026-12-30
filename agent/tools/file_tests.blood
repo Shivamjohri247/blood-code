@@ -38,6 +38,17 @@ test "tool_edit no match errors" {
     }
 }
 
+test "tool_edit empty old_string errors" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/file_tests")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/file_tests/edit4.txt", "hello")? } catch { _ => () }
+        let detail: str = try { tool_edit("{\"path\":\"/tmp/file_tests/edit4.txt\",\"old_string\":\"\",\"new_string\":\"x\"}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("old_string")
+        let back: str = try { std.sys.Fs.read_text("/tmp/file_tests/edit4.txt")? } catch { _ => "" }
+        assert back == "hello"
+    }
+}
+
 test "tool_edit two matches errors" {
     provide { std.sys.MemFs() } {
         try { std.sys.Fs.make_dir_all("/tmp/file_tests")? } catch { _ => () }

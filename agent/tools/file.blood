@@ -29,6 +29,7 @@ pub fn tool_edit(input: str) -> str needs { std.sys.Fs } fails { ToolError } {
     let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
     let path: str = try { require_str(c, "path")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
     let old_s: str = try { require_str(c, "old_string")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    if old_s.len() == 0u64 { fail ToolError { detail: "edit: old_string must not be empty" } }
     let new_s: str = try { require_str(c, "new_string")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
     let text: str = try { std.sys.Fs.read_text(path)? } catch {
         _ => fail ToolError { detail: "edit: cannot read '$path'" }
