@@ -9,6 +9,7 @@ pub struct Cli {
     pub base_url: str = ""
     pub resume: str = ""
     pub continue_opt: bool = false
+    pub no_tui: bool = false
 }
 
 priv fn session_to_msgs(lines: Vec<agent.SessionLine>) -> Vec<agent.Msg> {
@@ -85,40 +86,69 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
         [agent.Msg.User { text: prompt.clone() }]
     }
 
-    match resolved.kind {
-        agent.ProviderKind.Anthropic => {
-            let acfg: agent.AnthropicConfig = agent.AnthropicConfig {
-                api_key: resolved.api_key.clone(),
-                model: resolved.model.clone(),
-                base_url: resolved.base_url.clone(),
-            }
-            let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir)
-            provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
-                let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
-                    agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
-                    agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
-                    agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
-                    std.sys.IoError => { std.sys.Stdio.eprintln("session write failed"); return 1u8 }
+    let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir)
+    let cfg: agent.LoopConfig = agent.LoopConfig { max_turns: 8u64 }
+
+    if cli.no_tui {
+        match resolved.kind {
+            agent.ProviderKind.Anthropic => {
+                let acfg: agent.AnthropicConfig = agent.AnthropicConfig {
+                    api_key: resolved.api_key.clone(),
+                    model: resolved.model.clone(),
+                    base_url: resolved.base_url.clone(),
                 }
-                0u8
+                provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
+                    let _o: agent.LoopOutcome = try { agent.run_agent(req, cfg, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
+                        agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
+                        agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
+                        agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
+                        std.sys.IoError => { std.sys.Stdio.eprintln("session write failed"); return 1u8 }
+                    }
+                    0u8
+                }
+            }
+            agent.ProviderKind.OpenAi => {
+                let ocfg: agent.OpenAiConfig = agent.OpenAiConfig {
+                    api_key: resolved.api_key.clone(),
+                    model: resolved.model.clone(),
+                    base_url: resolved.base_url.clone(),
+                    referer: resolved.referer.clone(),
+                }
+                provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
+                    let _o: agent.LoopOutcome = try { agent.run_agent(req, cfg, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
+                        agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
+                        agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
+                        agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
+                        std.sys.IoError => { std.sys.Stdio.eprintln("session write failed"); return 1u8 }
+                    }
+                    0u8
+                }
             }
         }
-        agent.ProviderKind.OpenAi => {
-            let ocfg: agent.OpenAiConfig = agent.OpenAiConfig {
-                api_key: resolved.api_key.clone(),
-                model: resolved.model.clone(),
-                base_url: resolved.base_url.clone(),
-                referer: resolved.referer.clone(),
-            }
-            let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir)
-            provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
-                let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
-                    agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
-                    agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
-                    agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
-                    std.sys.IoError => { std.sys.Stdio.eprintln("session write failed"); return 1u8 }
+    } else {
+        match resolved.kind {
+            agent.ProviderKind.Anthropic => {
+                let acfg: agent.AnthropicConfig = agent.AnthropicConfig {
+                    api_key: resolved.api_key.clone(),
+                    model: resolved.model.clone(),
+                    base_url: resolved.base_url.clone(),
                 }
-                0u8
+                provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
+                    let status = run_tui(req, cfg)
+                    if status == 0u8 { 0u8 } else { 1u8 }
+                }
+            }
+            agent.ProviderKind.OpenAi => {
+                let ocfg: agent.OpenAiConfig = agent.OpenAiConfig {
+                    api_key: resolved.api_key.clone(),
+                    model: resolved.model.clone(),
+                    base_url: resolved.base_url.clone(),
+                    referer: resolved.referer.clone(),
+                }
+                provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
+                    let status = run_tui(req, cfg)
+                    if status == 0u8 { 0u8 } else { 1u8 }
+                }
             }
         }
     }

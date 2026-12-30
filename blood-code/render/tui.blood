@@ -1,0 +1,93 @@
+namespace blood_code
+
+pub enum TuiMsg {
+    LlmEvent { event: agent.LlmEvent },
+    UserInput { text: str },
+    Quit,
+}
+
+pub struct TuiState { pub input_buf: str, pub lines: Vec<str> }
+
+pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig) -> u8 needs { agent.Provider, std.tasks.Tasks, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.Env } {
+    let ui_cfg = tui.RunConfig { title: "blood-code" }
+    let rt = tui.Runtime.new<TuiMsg>(80u16, 24u16, ui.tokens.Theme.Dark, terminal.caps_from_env(), ui_cfg)
+    let wake = terminal.WakeChannel.open()
+    defer terminal.WakeChannel.close(move wake)
+    let waker = wake.waker()
+    let inbox: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+    defer std.sync.Channel.release(move inbox)
+
+    let state = TuiState { input_buf: "", lines: [] }
+    let status: i32 = scope(max_concurrency = 1u64) {
+        let agent_task = fork {
+            let _ = try { agent.run_agent(req, loop_cfg, |ev: agent.LlmEvent| -> bool {
+                match std.sync.Channel.send(inbox, TuiMsg.LlmEvent { event: ev.clone() }) {
+                    std.Result.Ok { .. } => {
+                        waker.wake()
+                        true
+                    }
+                    std.Result.Err { .. } => false,
+                }
+            })? } catch {
+                agent.ProviderError.NoKey { provider } => fail agent.ProviderError.NoKey { provider }
+                agent.ProviderError.Transport { detail } => fail agent.ProviderError.Transport { detail }
+                agent.ProviderError.BadStatus { status, body } => fail agent.ProviderError.BadStatus { status, body }
+                std.sys.IoError { .. } => fail agent.ProviderError.Transport { detail: "tui agent io error" }
+            }
+            let _ = std.sync.Channel.send(inbox, TuiMsg.Quit)
+            waker.wake()
+        }
+        let rc = tui.run(
+            mut rt, mut state, ui_cfg, wake, inbox,
+            { mut s, mut v => draw_tui(s, mut v) },
+            { mut s, move msg => update_tui(mut s, msg) },
+            { _, ev, _ => on_key_tui(ev) },
+        )
+        std.sync.Channel.close(inbox)
+        match std.tasks.Task.join(move agent_task) {
+            std.Result.Ok { .. } => rc,
+            std.Result.Err { .. } => 1,
+        }
+    }
+    if status == 0 { 0u8 } else { 1u8 }
+}
+
+fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
+    v.col(tui.Box { padding: .all(1) }) { mut v =>
+        for line in s.lines {
+            v.text(line)
+        }
+        v.text("input: ${s.input_buf}")
+        v.text("Enter sends, q quits", .{ dim: true })
+    }
+}
+
+fn update_tui(mut s: TuiState, msg: TuiMsg) -> tui.Action {
+    match msg {
+        TuiMsg.UserInput { text } => {
+            s.input_buf = text.clone()
+            .Redraw
+        }
+        TuiMsg.LlmEvent { event } => {
+            match event {
+                agent.LlmEvent.TextDelta { text } => {
+                    std.text.push(mut s.input_buf, text)
+                    .None
+                }
+                agent.LlmEvent.MessageDelta { stop_reason } => {
+                    if s.input_buf != "" {
+                        s.lines.push(s.input_buf.clone())
+                        s.input_buf = ""
+                    }
+                    .Redraw
+                }
+                _ => { .None }
+            }
+        }
+        TuiMsg.Quit => .Quit,
+    }
+}
+
+fn on_key_tui(ev: terminal.Event) -> tui.Action {
+    if tui.matches_chord(tui.chord('q', 0), ev) { .Quit } else { .None }
+}
