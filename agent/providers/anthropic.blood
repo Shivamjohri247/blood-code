@@ -1,0 +1,194 @@
+namespace agent
+
+pub struct AnthropicConfig { pub api_key: str, pub model: str, pub base_url: str }
+
+pub struct AnthropicState { pub block_ids: Vec<str> = [] }
+
+priv fn opt_field(c: std.json.Cursor, key: str) -> Option<std.json.Cursor> {
+    try { c.opt_field(key)? } catch { _ => Option.None }
+}
+
+priv fn cursor_str(c: std.json.Cursor, key: str) -> str {
+    match opt_field(c, key) {
+        .Some(sub) => { let v: str = try { sub.as_str()? } catch { _ => "" }; v }
+        .None => ""
+    }
+}
+
+priv fn cursor_u64(c: std.json.Cursor, key: str) -> u64 {
+    match opt_field(c, key) {
+        .Some(sub) => { let v: u64 = try { sub.as_u64()? } catch { _ => 0u64 }; v }
+        .None => 0u64
+    }
+}
+
+pub fn translate_anthropic(mut st: AnthropicState, ev: http.SseEvent) -> Vec<agent.LlmEvent> {
+    let out: Vec<agent.LlmEvent> = []
+    if ev.data == "" { return out }
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(ev.data))
+    match ev.event {
+        "message_start" => {
+            out.push(agent.LlmEvent.MessageStart)
+            match opt_field(c, "message") {
+                .Some(m) => match opt_field(m, "usage") {
+                    .Some(u) => out.push(agent.LlmEvent.Usage { input: cursor_u64(u, "input_tokens"), output: cursor_u64(u, "output_tokens") })
+                    .None => {}
+                }
+                .None => {}
+            }
+        }
+        "content_block_start" => {
+            match opt_field(c, "content_block") {
+                .Some(b) => {
+                    let btype: str = cursor_str(b, "type")
+                    if btype == "text" {
+                        st.block_ids.push("")
+                        let t: str = cursor_str(b, "text")
+                        if t != "" { out.push(agent.LlmEvent.TextDelta { text: t }) }
+                    }
+                    if btype == "tool_use" {
+                        let id: str = cursor_str(b, "id")
+                        st.block_ids.push(id.clone())
+                        out.push(agent.LlmEvent.ToolUseStart { id: id, name: cursor_str(b, "name") })
+                    }
+                }
+                .None => {}
+            }
+        }
+        "content_block_delta" => {
+            let idx: u64 = cursor_u64(c, "index")
+            match opt_field(c, "delta") {
+                .Some(d) => {
+                    match opt_field(d, "text_delta") {
+                        .Some(t) => { let txt: str = cursor_str(t, "text"); if txt != "" { out.push(agent.LlmEvent.TextDelta { text: txt }) } }
+                        .None => {}
+                    }
+                    match opt_field(d, "input_json_delta") {
+                        .Some(p) => {
+                            let part: str = cursor_str(p, "partial_json")
+                            if part != "" && idx < st.block_ids.len() && st.block_ids[idx] != "" {
+                                out.push(agent.LlmEvent.ToolInputJson { id: st.block_ids[idx].clone(), partial: part })
+                            }
+                        }
+                        .None => {}
+                    }
+                }
+                .None => {}
+            }
+        }
+        "content_block_stop" => {
+            let idx: u64 = cursor_u64(c, "index")
+            if idx < st.block_ids.len() && st.block_ids[idx] != "" {
+                out.push(agent.LlmEvent.ToolUseStop { id: st.block_ids[idx].clone() })
+            }
+        }
+        "message_delta" => {
+            match opt_field(c, "delta") {
+                .Some(d) => { let sr: str = cursor_str(d, "stop_reason"); if sr != "" { out.push(agent.LlmEvent.MessageDelta { stop_reason: sr }) } }
+                .None => {}
+            }
+        }
+        "message_stop" => out.push(agent.LlmEvent.MessageStop)
+        "error" => {
+            let msg: str = ""
+            match opt_field(c, "error") {
+                .Some(e) => msg = cursor_str(e, "message")
+                .None => {}
+            }
+            out.push(agent.LlmEvent.Error { message: msg })
+        }
+        _ => {}
+    }
+    out
+}
+
+pub fn build_request_anthropic(req: agent.TurnRequest) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str("{\"model\":")
+    std.json.push_str(mut out, req.model)
+    out.push_str(",\"max_tokens\":8192,\"stream\":true")
+    if req.system != "" {
+        out.push_str(",\"system\":")
+        std.json.push_str(mut out, req.system)
+    }
+    out.push_str(",\"messages\":[")
+    build_messages(mut out, req.messages)
+    out.push_str("]")
+    if req.tools.len() > 0u64 {
+        out.push_str(",\"tools\":[")
+        let first: bool = true
+        for t in req.tools {
+            if !first { out.push_str(",") }
+            first = false
+            out.push_str("{\"name\":")
+            std.json.push_str(mut out, t.name)
+            out.push_str(",\"description\":")
+            std.json.push_str(mut out, t.description)
+            out.push_str(",\"input_schema\":")
+            out.push_str(t.schema)
+            out.push_str("}")
+        }
+        out.push_str("]")
+    }
+    out.push_str("}")
+    out.into_str_lossy()
+}
+
+priv fn build_messages(mut out: std.bytes.Bytes, msgs: Vec<agent.Msg>) {
+    let first: bool = true
+    let in_run: bool = false
+    for m in msgs {
+        match m {
+            agent.Msg.ToolResult { call_id, content, is_error } => {
+                if !in_run {
+                    if !first { out.push_str(",") }
+                    first = false
+                    out.push_str("{\"role\":\"user\",\"content\":[")
+                    in_run = true
+                } else {
+                    out.push_str(",")
+                }
+                out.push_str("{\"type\":\"tool_result\",\"tool_use_id\":")
+                std.json.push_str(mut out, call_id)
+                out.push_str(",\"content\":")
+                std.json.push_str(mut out, content)
+                if is_error { out.push_str(",\"is_error\":true") }
+                out.push_str("}")
+            }
+            agent.Msg.User { text } => {
+                if in_run { out.push_str("]}"); in_run = false }
+                if !first { out.push_str(",") }
+                first = false
+                out.push_str("{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":")
+                std.json.push_str(mut out, text)
+                out.push_str("}]}")
+            }
+            agent.Msg.Assistant { text, calls } => {
+                if in_run { out.push_str("]}"); in_run = false }
+                if !first { out.push_str(",") }
+                first = false
+                out.push_str("{\"role\":\"assistant\",\"content\":[")
+                let cf: bool = false
+                if text != "" {
+                    out.push_str("{\"type\":\"text\",\"text\":")
+                    std.json.push_str(mut out, text)
+                    out.push_str("}")
+                    cf = true
+                }
+                for c in calls {
+                    if cf { out.push_str(",") }
+                    cf = true
+                    out.push_str("{\"type\":\"tool_use\",\"id\":")
+                    std.json.push_str(mut out, c.id)
+                    out.push_str(",\"name\":")
+                    std.json.push_str(mut out, c.name)
+                    out.push_str(",\"input\":")
+                    out.push_str(c.input)
+                    out.push_str("}")
+                }
+                out.push_str("]}")
+            }
+        }
+    }
+    if in_run { out.push_str("]}") }
+}
