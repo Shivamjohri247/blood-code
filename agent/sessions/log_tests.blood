@@ -1,0 +1,42 @@
+namespace agent
+
+test "append 3 lines then read back 3" {
+    provide { std.sys.MemFs(), std.sys.Clock.Live, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp")
+        let id: str = session_id()
+        let dir: str = session_dir(id)
+        append_msg_with(dir, id, "user", "hi", "m", "/tmp")?
+        append_msg_with(dir, id, "assistant", "hello", "m", "/tmp")?
+        append_msg_with(dir, id, "tool_result", "ok", "m", "/tmp")?
+        let session_path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
+        let lines: Vec<SessionLine> = read_session(session_path)
+        assert lines.len() == 3u64
+        match lines[0] { SessionLine { role, .. } => assert role == "user" }
+    }
+}
+
+test "meta line holds model and cwd" {
+    provide { std.sys.MemFs(), std.sys.Clock.Live, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp")
+        let id: str = session_id()
+        let dir: str = session_dir(id)
+        let line: SessionLine = SessionLine { kind: SessionLineKind.Meta, id: id.clone(), ts_ns: 0u64, role: "meta", content: "session", model: "claude", cwd: "/home/x" }
+        append_msg(dir, id.clone(), line)?
+        let session_path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
+        let lines: Vec<SessionLine> = read_session(session_path)
+        assert lines.len() == 1u64
+        match lines[0] { SessionLine { model, cwd, .. } => { assert model == "claude"; assert cwd == "/home/x" } }
+    }
+}
+
+test "continue_id picks max id matching cwd" {
+    provide { std.sys.MemFs(), std.sys.Clock.Live, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp")
+        append_msg(session_dir("100"), "100", SessionLine { kind: SessionLineKind.Meta, id: "100", ts_ns: 0u64, role: "meta", content: "session", model: "m", cwd: "/tmp" })?
+        append_msg(session_dir("50"), "50", SessionLine { kind: SessionLineKind.Meta, id: "50", ts_ns: 0u64, role: "meta", content: "session", model: "m", cwd: "/tmp" })?
+        append_msg(session_dir("200"), "200", SessionLine { kind: SessionLineKind.Meta, id: "200", ts_ns: 0u64, role: "meta", content: "session", model: "m", cwd: "/other" })?
+        let root: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), "/tmp", ".blood-code"), "sessions")
+        let r: str = continue_id(root, "/tmp")
+        assert r == "100"
+    }
+}

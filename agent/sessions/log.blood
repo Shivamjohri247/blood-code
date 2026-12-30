@@ -1,0 +1,83 @@
+namespace agent
+
+@derive(std.Eq, std.Json)
+pub enum SessionLineKind { Meta, Message }
+
+@derive(std.Json)
+pub struct SessionLine {
+    pub kind: SessionLineKind,
+    pub id: str,
+    pub ts_ns: u64,
+    pub role: str,
+    pub content: str,
+    pub call_id: str = "",
+    pub is_error: bool = false,
+    pub model: str = "",
+    pub cwd: str = "",
+}
+
+@derive(std.Json)
+pub struct MetaLine {
+    pub kind: SessionLineKind = SessionLineKind.Meta,
+    pub id: str,
+    pub ts_ns: u64,
+    pub role: str = "meta",
+    pub content: str = "session",
+    pub model: str,
+    pub cwd: str,
+}
+
+pub fn session_id() -> str needs { std.sys.Clock } {
+    "${std.time.wall_ns().to_u64()}"
+}
+
+pub fn session_dir(id: str) -> str needs { std.sys.Env } {
+    let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
+    std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), std.path.join_in(std.path.host_flavor(), "sessions", id))
+}
+
+pub fn append_msg(dir: str, id: str, line: SessionLine) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir)?
+    let path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
+    let fd: std.os.Fd = std.sys.Fs.open(path, std.sys.OpenHow.Append)?
+    defer std.sys.Fs.close(move fd)?
+    let encoded: str = std.json.encode<SessionLine>(line)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str(encoded)
+    out.push_str("\n")
+    std.sys.Fs.write_all(fd, out.view_of())?
+}
+
+pub fn append_msg_with(dir: str, id: str, role: str, content: str, model: str, cwd: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let line: SessionLine = SessionLine { kind: SessionLineKind.Message, id: id.clone(), ts_ns: std.time.wall_ns().to_u64(), role: role.clone(), content: content.clone(), model: model.clone(), cwd: cwd.clone() }
+    append_msg(dir, id.clone(), line)?
+}
+
+pub fn read_session(path: str) -> Vec<SessionLine> needs { std.sys.Fs } {
+    let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => return [] }
+    let lines: Vec<str> = std.text.split(text, "\n")
+    let out: Vec<SessionLine> = []
+    for ln in lines {
+        if ln == "" { continue () }
+        let sl: SessionLine = try { std.json.decode<SessionLine>(ln)? } catch { _ => continue () }
+        out.push(sl)
+    }
+    out
+}
+
+pub fn continue_id(dir: str, cwd: str) -> str needs { std.sys.Fs } {
+    let entries: Vec<std.sys.DirEntry> = try { std.sys.Fs.list(dir)? } catch { _ => [] }
+    let best: u64 = 0u64
+    for e in entries {
+        if e.kind != std.sys.FileKind.Dir { continue () }
+        let meta_path: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), dir, e.name), "session.jsonl")
+        let lines: Vec<SessionLine> = read_session(meta_path)
+        for sl in lines {
+            if sl.kind == SessionLineKind.Meta && sl.cwd == cwd {
+                let n: u64 = try { std.num.parse_u64(sl.id)? } catch { _ => 0u64 }
+                if n > best { best = n }
+            }
+        }
+    }
+    "$best"
+}
