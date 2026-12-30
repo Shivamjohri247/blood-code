@@ -59,18 +59,16 @@ pub fn translate_anthropic(mut st: AnthropicState, ev: http.SseEvent) -> Vec<age
             let idx: u64 = cursor_u64(c, "index")
             match opt_field(c, "delta") {
                 .Some(d) => {
-                    match opt_field(d, "text_delta") {
-                        .Some(t) => { let txt: str = cursor_str(t, "text"); if txt != "" { out.push(agent.LlmEvent.TextDelta { text: txt }) } }
-                        .None => {}
+                    let dtype: str = cursor_str(d, "type")
+                    if dtype == "text_delta" {
+                        let txt: str = cursor_str(d, "text")
+                        if txt != "" { out.push(agent.LlmEvent.TextDelta { text: txt }) }
                     }
-                    match opt_field(d, "input_json_delta") {
-                        .Some(p) => {
-                            let part: str = cursor_str(p, "partial_json")
-                            if part != "" && idx < st.block_ids.len() && st.block_ids[idx] != "" {
-                                out.push(agent.LlmEvent.ToolInputJson { id: st.block_ids[idx].clone(), partial: part })
-                            }
+                    if dtype == "input_json_delta" {
+                        let part: str = cursor_str(d, "partial_json")
+                        if part != "" && idx < st.block_ids.len() && st.block_ids[idx] != "" {
+                            out.push(agent.LlmEvent.ToolInputJson { id: st.block_ids[idx].clone(), partial: part })
                         }
-                        .None => {}
                     }
                 }
                 .None => {}
