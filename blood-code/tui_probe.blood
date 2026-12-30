@@ -1,0 +1,18 @@
+namespace blood_code
+
+pub fn tui_probe() -> u8 {
+    let app = tui.TestApp.new<u8>(60, 20)
+    app.draw { mut v =>
+        tui.kit.panel(mut v, "root", "blood-code", tui.Box { padding: tui.Insets.xy(2, 1) }) { mut v =>
+            v.text("pkg/tui is consumable")
+            v.text("one panel + status bar + key hints, headless")
+        }
+        tui.kit.status_bar(mut v, "status", "blood-code", "q to quit")
+        tui.kit.key_hints(mut v, "hints", [
+            tui.kit.KeyHint { key: "q", label: "quit" },
+            tui.kit.KeyHint { key: "Enter", label: "send" },
+        ])
+    }
+    let _screen: str = app.text()
+    0u8
+}
