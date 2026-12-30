@@ -1,0 +1,14 @@
+namespace blood_code
+
+test "Cli defaults are all empty" {
+    let c: Cli = Cli {}
+    assert c.prompt == ""
+    assert c.model == ""
+    assert c.provider == ""
+    assert c.base_url == ""
+}
+
+test "Cli carries prompt short flag" {
+    let c: Cli = Cli { prompt: "run it", model: "", provider: "", base_url: "" }
+    assert c.prompt == "run it"
+}
