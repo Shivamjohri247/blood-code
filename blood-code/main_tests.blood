@@ -6,9 +6,23 @@ test "Cli defaults are all empty" {
     assert c.model == ""
     assert c.provider == ""
     assert c.base_url == ""
+    assert c.resume == ""
+    assert c.continue_opt == false
 }
 
 test "Cli carries prompt short flag" {
-    let c: Cli = Cli { prompt: "run it", model: "", provider: "", base_url: "" }
+    let c: Cli = Cli { prompt: "run it", model: "", provider: "", base_url: "", resume: "", continue_opt: false }
     assert c.prompt == "run it"
+}
+
+test "session_to_msgs maps roles to Msg variants" {
+    let lines: Vec<agent.SessionLine> = [
+        agent.SessionLine { kind: agent.SessionLineKind.Meta, id: "1", ts_ns: 0u64, role: "meta", content: "session", model: "m", cwd: "." },
+        agent.SessionLine { kind: agent.SessionLineKind.Message, id: "1", ts_ns: 0u64, role: "user", content: "hi", model: "m", cwd: "." },
+        agent.SessionLine { kind: agent.SessionLineKind.Message, id: "1", ts_ns: 0u64, role: "assistant", content: "hello", model: "m", cwd: "." },
+    ]
+    let msgs: Vec<agent.Msg> = session_to_msgs(lines)
+    assert msgs.len() == 2u64
+    match msgs[0] { agent.Msg.User { text } => assert text == "hi", _ => {} }
+    match msgs[1] { agent.Msg.Assistant { text, .. } => assert text == "hello", _ => {} }
 }

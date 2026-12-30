@@ -7,9 +7,22 @@ pub struct Cli {
     pub model: str = ""
     pub provider: str = ""
     pub base_url: str = ""
+    pub resume: str = ""
+    pub continue_opt: bool = false
 }
 
-pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio } {
+priv fn session_to_msgs(lines: Vec<agent.SessionLine>) -> Vec<agent.Msg> {
+    let out: Vec<agent.Msg> = []
+    for sl in lines {
+        if sl.kind != agent.SessionLineKind.Message { continue () }
+        if sl.role == "user" { out.push(agent.Msg.User { text: sl.content.clone() }) }
+        else if sl.role == "assistant" { out.push(agent.Msg.Assistant { text: sl.content.clone(), calls: [] }) }
+        else if sl.role == "tool_result" { out.push(agent.Msg.ToolResult { call_id: sl.call_id.clone(), content: sl.content.clone(), is_error: sl.is_error }) }
+    }
+    out
+}
+
+pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock } {
     let cli: Cli = try { cli.try_parse_env_as<Cli>("blood-code", "0.1.0")? } catch { u => { return cli.report(u) } }
 
     let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
@@ -37,6 +50,24 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio } {
         prompt = buf.into_str_lossy()
     }
 
+    let cwd: str = match std.sys.Env.var("PWD") { .Some(p) => p.clone(), .None => "." }
+    let sessions_root: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "sessions")
+    let resume_or_continue: bool = cli.resume != "" || cli.continue_opt
+    let session_id: str = if resume_or_continue {
+        let id: str = if cli.resume != "" { cli.resume.clone() } else { agent.continue_id(sessions_root.clone(), cwd.clone()) }
+        id
+    } else {
+        agent.session_id()
+    }
+    let session_dir: str = agent.session_dir(session_id.clone())
+    let history: Vec<agent.Msg> = if resume_or_continue {
+        let path: str = std.path.join_in(std.path.host_flavor(), session_dir.clone(), "session.jsonl")
+        let h: Vec<agent.Msg> = session_to_msgs(agent.read_session(path))
+        if h.len() == 0u64 { [agent.Msg.User { text: prompt.clone() }] } else { h }
+    } else {
+        [agent.Msg.User { text: prompt.clone() }]
+    }
+
     match resolved.kind {
         agent.ProviderKind.Anthropic => {
             let acfg: agent.AnthropicConfig = agent.AnthropicConfig {
@@ -47,11 +78,11 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio } {
             let req: agent.TurnRequest = agent.TurnRequest {
                 model: resolved.model.clone(),
                 system: "",
-                messages: [agent.Msg.User { text: prompt }],
+                messages: history.clone(),
                 tools: agent.tool_specs(),
-                session_id: "",
-                session_dir: "",
-                cwd: "",
+                session_id: session_id.clone(),
+                session_dir: session_dir.clone(),
+                cwd: cwd.clone(),
             }
             provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
                 let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
@@ -73,11 +104,11 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio } {
             let req: agent.TurnRequest = agent.TurnRequest {
                 model: resolved.model.clone(),
                 system: "",
-                messages: [agent.Msg.User { text: prompt }],
+                messages: history.clone(),
                 tools: agent.tool_specs(),
-                session_id: "",
-                session_dir: "",
-                cwd: "",
+                session_id: session_id.clone(),
+                session_dir: session_dir.clone(),
+                cwd: cwd.clone(),
             }
             provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
                 let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
