@@ -25,6 +25,40 @@ test "main loads project context into TurnRequest.system when AGENTS.md exists" 
     }
 }
 
+test "build_turn_request puts project context into TurnRequest.system" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp/proj")?
+        std.sys.write_text("/tmp/proj/AGENTS.md", "# Project Agents\n\nBe concise.")?
+
+        let req: agent.TurnRequest = build_turn_request(
+            "/tmp/proj",
+            [agent.Msg.User { text: "hello" }],
+            "test-model",
+            "test-session",
+            "/tmp/sessions/test-session",
+        )
+        assert req.system.contains("# Project Agents")
+        assert req.system.contains("Be concise.")
+        assert req.model == "test-model"
+        assert req.session_id == "test-session"
+    }
+}
+
+test "build_turn_request system is empty when no project context exists" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp/emptyproj")?
+
+        let req: agent.TurnRequest = build_turn_request(
+            "/tmp/emptyproj",
+            [agent.Msg.User { text: "hello" }],
+            "test-model",
+            "test-session",
+            "/tmp/sessions/test-session",
+        )
+        assert req.system == ""
+    }
+}
+
 test "main leaves TurnRequest.system empty when no project context exists" {
     provide { std.sys.MemFs(), std.sys.Env.Test } {
         std.sys.Env.Test.set("HOME", "/tmp")
