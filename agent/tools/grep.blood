@@ -1,0 +1,31 @@
+namespace agent
+
+pub fn tool_grep(input: str) -> str needs { std.sys.Fs } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let pattern: str = try { require_str(c, "pattern")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let root: str = match opt_field(c, "path") {
+        .Some(p) => { let v: str = try { p.as_str()? } catch { _ => "." }; if v == "" { "." } else { v } }
+        .None => "."
+    }
+    let m: regex.PcreMatcher = try { regex.compile_pcre(pattern)? } catch {
+        regex.Refused => fail ToolError { detail: "grep: invalid pattern '$pattern'" }
+    }
+    let entries: Vec<std.fs_ops.WalkEntry> = try { std.fs_ops.walk_dir(root)? } catch {
+        _ => fail ToolError { detail: "grep: cannot walk '$root'" }
+    }
+    let out_lines: Vec<str> = []
+    for e in entries {
+        if e.is_dir { continue () }
+        let path: str = e.path.clone()
+        let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+        let lines: Vec<str> = std.text.split(text, "\n")
+        let lineno: u64 = 1u64
+        for ln in lines {
+            if regex.PcreMatcher.is_match(m, std.bytes.of_str(ln)) {
+                out_lines.push("$path:$lineno: $ln")
+            }
+            lineno = lineno + 1u64
+        }
+    }
+    std.text.join(out_lines, "\n")
+}

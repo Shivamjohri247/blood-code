@@ -1,0 +1,19 @@
+namespace agent
+
+test "grep tool reports matching lines" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/grep_tests")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/grep_tests/a.txt", "foo bar\nbaz qux\nfoo again")? } catch { _ => () }
+        let r: str = try { tool_grep("{\"pattern\":\"foo\",\"path\":\"/tmp/grep_tests\"}")? } catch { _ => "" }
+        assert r.contains("/tmp/grep_tests/a.txt:1: foo bar")
+        assert r.contains("/tmp/grep_tests/a.txt:3: foo again")
+        assert !r.contains("baz qux")
+    }
+}
+
+test "grep tool refuses bad pattern" {
+    provide { std.sys.MemFs() } {
+        let detail: str = try { tool_grep("{\"pattern\":\"*+\",\"path\":\"/tmp/grep_tests\"}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("invalid pattern")
+    }
+}
