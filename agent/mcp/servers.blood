@@ -1,0 +1,201 @@
+namespace agent
+
+@derive(std.Json)
+pub struct McpServerConfig {
+    pub command: str
+    pub args: Vec<str> = []
+    pub env: std.Map<str, str> = std.Map.new()
+    pub cwd: str = ""
+}
+
+@derive(std.Json)
+pub struct McpConfig {
+    pub servers: std.Map<str, McpServerConfig> = std.Map.new()
+}
+
+pub struct McpToolHandle {
+    pub server: str
+    pub tool_name: str
+    pub input_schema: mcp.Schema
+}
+
+pub fn load_mcp_config() -> McpConfig needs { std.sys.Fs, std.sys.Env } {
+    let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
+    let path: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "mcp.json")
+    let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
+    if !exists { return McpConfig { servers: std.Map.new() } }
+    let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "{}" }
+    let cfg: McpConfig = try { std.json.decode<McpConfig>(text)? } catch { _ => McpConfig { servers: std.Map.new() } }
+    cfg
+}
+
+@derive(std.Json, std.Copy)
+priv struct InitCapabilities {}
+
+@derive(std.Json)
+priv struct InitClientInfo { pub name: str, pub version: str }
+
+@derive(std.Json)
+priv struct InitParams {
+    pub protocolVersion: str,
+    pub capabilities: InitCapabilities,
+    pub clientInfo: InitClientInfo,
+}
+
+pub fn connect_all(config: McpConfig) -> Vec<McpToolHandle> needs { std.sys.Process } fails { mcp.Error, jsonrpc.Error, std.sys.IoError } {
+    let handles: Vec<McpToolHandle> = []
+    let keys: [str] = config.servers.keys_view()
+    for i in 0..keys.len() {
+        let name: str = keys[i]
+        let scfg: McpServerConfig = match config.servers.get_cloned_str(name) { .Some(s) => s, .None => continue () }
+        let argv: Vec<str> = [scfg.command]
+        for a in scfg.args { argv.push(a.clone()) }
+        let cmd: std.sys.Command = std.sys.argv_command(argv)
+        std.sys.in_dir(mut cmd, scfg.cwd)
+        if !scfg.env.is_empty() {
+            let env_vec: Vec<str> = []
+            for (k, v) in scfg.env.entries() { env_vec.push("${k}=${v}") }
+            cmd.env = .Some(env_vec)
+        }
+        let opts: std.sys.SpawnOptions = std.sys.SpawnOptions.piped()
+        let child: std.sys.IoChild = std.sys.spawn_io(cmd, opts)?
+        let tools: Vec<mcp.Tool> = connect_server(child, name)?
+        for t in tools {
+            handles.push(McpToolHandle {
+                server: name.clone(),
+                tool_name: t.name.clone(),
+                input_schema: t.input_schema.clone(),
+            })
+        }
+    }
+    handles
+}
+
+priv fn connect_server(move child: std.sys.IoChild, server_name: str) -> Vec<mcp.Tool> needs { std.sys.Process } fails { mcp.Error, jsonrpc.Error, std.sys.IoError } {
+    defer child.abort()
+    let client: jsonrpc.Client = jsonrpc.Client.new()
+
+    let params = InitParams {
+        protocolVersion: "2025-11-25",
+        capabilities: InitCapabilities {},
+        clientInfo: InitClientInfo { name: "blood-code", version: "0.1.0" },
+    }
+    let req_buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(256)
+    let init_id: jsonrpc.Id = try { client.call_into("initialize", params, mut req_buf)? } catch { e => fail e }
+    child.write_all(req_buf.view_of())?
+    let newline: [u8] = [10u8]
+    child.write_all(newline)?
+
+    let line_buf: std.bytes.Bytes = std.bytes.Bytes.new()
+    let init_result: jsonrpc.Response = try { wait_for_id(init_id, mut client, mut child, mut line_buf)? } catch { e => fail e }
+    let _ = init_result.decode_result<std.json.Value>()?
+
+    let note: str = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"
+    let note_bytes: std.bytes.Bytes = std.bytes.Bytes.new()
+    note_bytes.push_str(note)
+    child.write_all(note_bytes.view_of())?
+    child.write_all(newline)?
+
+    let req_buf2: std.bytes.Bytes = std.bytes.Bytes.with_capacity(128)
+    let list_id: jsonrpc.Id = try { client.call_no_params_into("tools/list", mut req_buf2)? } catch { e => fail e }
+    child.write_all(req_buf2.view_of())?
+    child.write_all(newline)?
+
+    let line_buf2: std.bytes.Bytes = std.bytes.Bytes.new()
+    let list_resp: jsonrpc.Response = try { wait_for_id(list_id, mut client, mut child, mut line_buf2)? } catch { e => fail e }
+    let result: ToolListResult = list_resp.decode_result<ToolListResult>()?
+    let tools: Vec<mcp.Tool> = []
+    for tj in result.tools {
+        let schema: mcp.Schema = mcp.Schema.parse(tj.input_schema)?
+        tools.push(mcp.Tool.new(tj.name.clone(), tj.description.clone() ?? "", schema))
+    }
+
+    tools
+}
+
+priv fn wait_for_id(expected_id: jsonrpc.Id, mut client: jsonrpc.Client, mut child: std.sys.IoChild, mut line_buf: std.bytes.Bytes) -> jsonrpc.Response fails { jsonrpc.Error, std.sys.IoError } {
+    loop {
+        let n: u64 = child.read_stdout_within(mut line_buf, 30000000000u64)?
+        if n == 0u64 { fail jsonrpc.Error { kind: .InvalidResponse, code: 0i32, message: "server closed stdout before response", data: .None, at: 0u64 } }
+        let matched: Option<jsonrpc.Response> = .None
+        let view: [u8] = line_buf.view_of()
+        let total: u64 = view.len()
+        let start: u64 = 0u64
+        let i: u64 = 0u64
+        loop {
+            if i >= total { break () }
+            if view[i] == 10u8 {
+                let line: [u8] = view[start..i]
+                start = i + 1u64
+                if line.len() > 0u64 {
+                    let resps: Vec<jsonrpc.Response> = client.receive(line)?
+                    let n2: u64 = resps.len()
+                    let j2: u64 = 0u64
+                    loop {
+                        if j2 >= n2 { break () }
+                        if resps[j2].id == expected_id {
+                            matched = .Some(resps[j2].clone())
+                            break ()
+                        }
+                        j2 = j2 + 1u64
+                    }
+                }
+                if matched is .Some(_) { break () }
+            }
+            i = i + 1u64
+        }
+        if matched is .Some(_) {
+            let tail_buf: std.bytes.Bytes = std.bytes.Bytes.new()
+            tail_buf.push_bytes(view[start..total])
+            line_buf.clear()
+            line_buf.push_bytes(tail_buf.view_of())
+            match matched { .Some(r) => return r, .None => continue () }
+        }
+        let tail_buf: std.bytes.Bytes = std.bytes.Bytes.new()
+        tail_buf.push_bytes(view[start..total])
+        line_buf.clear()
+        line_buf.push_bytes(tail_buf.view_of())
+    }
+}
+
+@std.Json(rename_all: "camelCase")
+@derive(std.Json)
+priv struct ToolListResult {
+    pub tools: Vec<ToolJson>
+}
+
+@std.Json(rename_all: "camelCase")
+@derive(std.Json)
+priv struct ToolJson {
+    pub name: str
+    @std.Json(omit_empty: true)
+    pub description: Option<str> = .None
+    pub input_schema: str
+}
+
+pub fn mcp_tool_specs(handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
+    let specs: Vec<ToolSpec> = []
+    for h in handles {
+        let full_name: str = "mcp__${h.server}__${h.tool_name}"
+        specs.push(ToolSpec {
+            name: full_name,
+            description: "MCP tool ${h.tool_name} from server ${h.server}",
+            schema: "{\"type\":\"object\",\"additionalProperties\":true}",
+        })
+    }
+    specs
+}
+
+pub fn mcp_call(handles: Vec<McpToolHandle>, name: str, input: str) -> str fails { ToolError } {
+    for h in handles {
+        let full_name: str = "mcp__${h.server}__${h.tool_name}"
+        if full_name == name {
+            return call_mcp_tool(h.server, h.tool_name, input)?
+        }
+    }
+    fail ToolError { detail: "MCP tool not found: $name" }
+}
+
+priv fn call_mcp_tool(server: str, tool_name: str, input: str) -> str fails { ToolError } {
+    fail ToolError { detail: "mcp_call not fully implemented in v1; needs persistent child pool" }
+}

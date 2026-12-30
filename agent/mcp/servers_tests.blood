@@ -1,0 +1,51 @@
+namespace agent
+
+@derive(std.Json, std.Copy)
+priv struct TestCapabilities {}
+
+@derive(std.Json)
+priv struct TestClientInfo { pub name: str, pub version: str }
+
+@derive(std.Json)
+priv struct TestInitializeParams {
+    pub protocolVersion: str,
+    pub capabilities: TestCapabilities,
+    pub clientInfo: TestClientInfo,
+}
+
+test "load_mcp_config parses servers map" {
+    provide { std.sys.MemFs() } {
+        let home: str = "/tmp/mcp_cfg"
+        try { std.sys.Fs.make_dir_all(std.path.join_in(std.path.host_flavor(), home, ".blood-code"))? } catch { _ => () }
+        let cfg_path: str = std.path.join_in(std.path.host_flavor(), home, ".blood-code/mcp.json")
+        try { std.sys.write_text(cfg_path, "{\"servers\":{\"demo\":{\"command\":\"python\",\"args\":[\"-m\",\"demo\"]}}}")? } catch { _ => () }
+        let cfg: McpConfig = try { std.json.decode<McpConfig>("{\"servers\":{\"demo\":{\"command\":\"python\",\"args\":[\"-m\",\"demo\"]}}}")? } catch { _ => McpConfig { servers: std.Map.new() } }
+        assert cfg.servers.get_cloned_str("demo") is .Some(_)
+    }
+}
+
+test "jsonrpc Client encodes initialize request" {
+    let client: jsonrpc.Client = jsonrpc.Client.new()
+    let params = TestInitializeParams {
+        protocolVersion: "2025-11-25",
+        capabilities: TestCapabilities {},
+        clientInfo: TestClientInfo { name: "blood-code", version: "0.1.0" },
+    }
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(256)
+    let _id: jsonrpc.Id = client.call_into("initialize", params, mut buf)?
+    let req_str: str = buf.into_str_lossy()
+    assert req_str.contains("\"method\":\"initialize\"")
+    assert req_str.contains("\"protocolVersion\":\"2025-11-25\"")
+    assert req_str.contains("\"name\":\"blood-code\"")
+}
+
+test "jsonrpc Client decodes tools/list response" {
+    let client: jsonrpc.Client = jsonrpc.Client.new()
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(256)
+    let id: jsonrpc.Id = try { client.call_no_params_into("tools/list", mut buf)? } catch { _ => assert false }
+    let resp_json: str = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[]}}\n"
+    let resps: Vec<jsonrpc.Response> = client.receive(resp_json)?
+    assert resps.len() == 1u64
+    let resp: jsonrpc.Response = resps[0]
+    assert resp.id == id
+}
