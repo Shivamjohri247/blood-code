@@ -1,0 +1,17 @@
+namespace blood_code
+
+test "tui draw renders the input line" {
+    let state: TuiState = TuiState { input_buf: "hello", lines: [] }
+    let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
+    app.draw { mut v => draw_tui(state, mut v) }
+    assert app.contains("input: hello")
+}
+
+test "tui update accumulates text deltas and flushes on message delta" {
+    let state: TuiState = TuiState { input_buf: "", lines: [] }
+    let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "wo" } })
+    let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "ld" } })
+    let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.MessageDelta { stop_reason: "end_turn" } })
+    assert state.lines.len() == 1u64
+    assert state.input_buf == ""
+}
