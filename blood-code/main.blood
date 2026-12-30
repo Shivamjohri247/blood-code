@@ -35,6 +35,10 @@ pub fn build_turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session
     }
 }
 
+pub fn turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str) -> agent.TurnRequest needs { std.sys.Fs } {
+    build_turn_request(cwd, history, model, session_id, session_dir)
+}
+
 pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock } {
     let cli: Cli = try { cli.try_parse_env_as<Cli>("blood-code", "0.1.0")? } catch { u => { return cli.report(u) } }
 
@@ -88,7 +92,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                 model: resolved.model.clone(),
                 base_url: resolved.base_url.clone(),
             }
-            let req: agent.TurnRequest = build_turn_request(cwd, history, resolved.model, session_id, session_dir)
+            let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir)
             provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
                 let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
                     agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
@@ -106,7 +110,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                 base_url: resolved.base_url.clone(),
                 referer: resolved.referer.clone(),
             }
-            let req: agent.TurnRequest = build_turn_request(cwd, history, resolved.model, session_id, session_dir)
+            let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir)
             provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
                 let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
                     agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
