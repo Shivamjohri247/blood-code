@@ -1,0 +1,50 @@
+namespace agent
+
+pub enum LlmEvent {
+    MessageStart,
+    TextDelta { text: str },
+    ToolUseStart { id: str, name: str },
+    ToolInputJson { id: str, partial: str },
+    ToolUseStop { id: str },
+    MessageDelta { stop_reason: str },
+    Usage { input: u64, output: u64 },
+    MessageStop,
+    Error { message: str },
+}
+
+pub struct ToolCall { pub id: str, pub name: str, pub input: str }
+
+pub enum Msg {
+    User { text: str },
+    Assistant { text: str, calls: Vec<ToolCall> },
+    ToolResult { call_id: str, content: str, is_error: bool },
+}
+
+pub struct ToolSpec { pub name: str, pub description: str, pub schema: str }
+
+pub struct TurnRequest { pub model: str, pub system: str, pub messages: Vec<Msg>, pub tools: Vec<ToolSpec> }
+
+pub struct TurnResult { pub text: str, pub calls: Vec<ToolCall>, pub stop_reason: str, pub input_tokens: u64, pub output_tokens: u64 }
+
+pub enum ProviderError {
+    NoKey { provider: str },
+    Transport { detail: str },
+    BadStatus { status: u16, body: str },
+}
+
+pub struct CallStart { pub id: str, pub name: str }
+
+pub struct PartialPair { pub id: str, pub text: str }
+
+pub fn group_calls(starts: Vec<CallStart>, pairs: Vec<PartialPair>) -> Vec<ToolCall> {
+    let out: Vec<ToolCall> = []
+    for s in starts {
+        let inp: str = ""
+        for p in pairs {
+            if p.id == s.id { std.text.push(mut inp, p.text) }
+        }
+        if inp == "" { inp = "{}" }
+        out.push(ToolCall { id: s.id.clone(), name: s.name.clone(), input: inp })
+    }
+    out
+}

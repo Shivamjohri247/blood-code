@@ -1,0 +1,10 @@
+namespace agent
+
+test "group_calls joins partials by id and defaults empty input to {}" {
+    let starts: Vec<CallStart> = [CallStart { id: "a", name: "bash" }, CallStart { id: "b", name: "read" }]
+    let pairs: Vec<PartialPair> = [PartialPair { id: "a", text: "{\"cmd" }, PartialPair { id: "a", text: "ok\"}" }, PartialPair { id: "b", text: "" }]
+    let calls: Vec<ToolCall> = group_calls(starts, pairs)
+    assert calls.len() == 2u64
+    assert calls[0].id == "a" && calls[0].name == "bash" && calls[0].input == "{\"cmdok\"}"
+    assert calls[1].input == "{}"
+}
