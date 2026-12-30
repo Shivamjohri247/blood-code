@@ -103,6 +103,8 @@ These four points deviate from SPEC.md as written. Each is a reuse-or-reality ca
 | `mcp_call` / `call_mcp_tool` is a v1 STUB: the tool spec is exposed via `mcp_tool_specs`/`mcp_call`, but `call_mcp_tool` always fails ("needs persistent child pool") — actual invocation needs a persistent `IoChild` per server | Pool connections per server in v2 |
 | MCP handshake is minimal: `connect_server` only does `initialize` + `tools/list`; no capability negotiation and no handling of the `initialized` notification response | Expand the handshake if servers require it |
 | MCP error handling is coarse: any jsonrpc/io error during connect fails the whole `connect_all`/server | Per-server error isolation if partial connectivity is acceptable |
+| Idle/startup measured on perf_light binary (ScriptedProvider, 1 text-only turn, loop-entering), not the main binary with a live provider — because the main binary exits at provider resolution without a key/network | Re-measure on main binary when a reachable provider is available |
+| N-turn perf measured on perf binary (ScriptedProvider, 50 turns with bash file I/O workload), not a real-network session — because no provider is reachable (NVIDIA 429, kilo not OpenAI-compatible, no Anthropic/OpenAI key). Real-network memory behavior (tokenization, network buffers, streaming) is unmeasured | Re-measure with a reachable provider when one is available |
 ### Build-time probe queue (resolved at each task's first `blood build`/`blood test`)
 
 | # | Probe-dependent item | Surfaces (phase / task) | Fallback | Resolution |
