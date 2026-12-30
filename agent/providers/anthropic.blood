@@ -192,3 +192,53 @@ priv fn build_messages(mut out: std.bytes.Bytes, msgs: Vec<agent.Msg>) {
     }
     if in_run { out.push_str("]}") }
 }
+
+pub layer Anthropic(cfg: AnthropicConfig): agent.Provider
+    needs { http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } {
+    fn stream(req: agent.TurnRequest, on_event: |agent.LlmEvent| -> bool) -> agent.TurnResult fails { agent.ProviderError } {
+        if cfg.api_key == "" { fail agent.ProviderError.NoKey { provider: "anthropic" } }
+        let url: str = std.path.join_in(std.path.host_flavor(), cfg.base_url, "messages")
+        let rq: http.ClientRequest = http.ClientRequest.post(url)
+        rq = try { rq.with_header("x-api-key", cfg.api_key)? } catch { _ => fail agent.ProviderError.Transport { detail: "bad api-key header" } }
+        rq = try { rq.with_header("anthropic-version", "2023-06-01")? } catch { _ => fail agent.ProviderError.Transport { detail: "bad version header" } }
+        rq = rq.with_json_body(build_request_anthropic(req))
+        rq = rq.with_timeout(http.ClientTimeout.streaming())
+        let s: http.HttpStream = try { http.HttpStream.open(rq, http.StreamConfig.default())? } catch { _ => fail agent.ProviderError.Transport { detail: "stream open failed" } }
+        defer http.HttpStream.close(move s)
+        if !http.HttpStream.is_ok(s) {
+            fail agent.ProviderError.BadStatus { status: http.HttpStream.status(s), body: "" }
+        }
+        let parser: http.SseParser = http.SseParser.new()
+        let st: AnthropicState = AnthropicState { block_ids: [] }
+        let text_parts: Vec<str> = []
+        let starts: Vec<agent.CallStart> = []
+        let pairs: Vec<agent.PartialPair> = []
+        let stop_reason: str = ""
+        let in_tok: u64 = 0u64
+        let out_tok: u64 = 0u64
+        let cont: bool = true
+        loop {
+            let step: Option<http.SseEvent> = try { http.HttpStream.next_sse(mut s, mut parser)? } catch { _ => Option.None }
+            match step {
+                .None => break ()
+                .Some(ev) => {
+                    let evs: Vec<agent.LlmEvent> = translate_anthropic(mut st, ev)
+                    for e in evs {
+                        match e {
+                            agent.LlmEvent.TextDelta { text } => text_parts.push(text.clone())
+                            agent.LlmEvent.ToolUseStart { id, name } => starts.push(agent.CallStart { id: id.clone(), name: name.clone() })
+                            agent.LlmEvent.ToolInputJson { id, partial } => pairs.push(agent.PartialPair { id: id.clone(), text: partial.clone() })
+                            agent.LlmEvent.MessageDelta { stop_reason: sr } => stop_reason = sr.clone()
+                            agent.LlmEvent.Usage { input, output } => { in_tok = input; out_tok = output }
+                            _ => {}
+                        }
+                        if !on_event(e) { cont = false; break () }
+                    }
+                    if !cont { break () }
+                }
+            }
+        }
+        if !cont { http.HttpStream.abort(mut s) }
+        agent.TurnResult { text: std.text.join(text_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
+    }
+}
