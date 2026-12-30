@@ -1,5 +1,5 @@
 Package {
     name: "agent"
     src: "."
-    deps: [Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+    deps: [Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }, Dep { name: "regex", source: .Blood }, Dep { name: "walk", source: .Blood, caps: [.Env, .Fs], allow_ffi: true }]
 }
