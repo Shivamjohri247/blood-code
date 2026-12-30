@@ -1,0 +1,44 @@
+namespace agent
+
+test "subagent returns summary from ScriptedProvider" {
+    provide { ScriptedProvider([StubTurn { text: "SUMMARY", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.Tasks.Deterministic, std.sys.Dns.Memory } {
+        let result: str = run_subagent("do it", "model", "system", |_| true)?
+        assert result == "SUMMARY"
+    }
+}
+
+test "subagent uses tool_specs_subagent (no task tool)" {
+    provide { ScriptedProvider([
+        StubTurn { text: "", calls: [ToolCall { id: "c1", name: "bash", input: "{\"command\":\"echo hi\"}" }], stop_reason: "tool_use" },
+        StubTurn { text: "DONE", calls: [], stop_reason: "end_turn" },
+    ]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.Tasks.Deterministic, std.sys.Dns.Memory } {
+        let result: str = run_subagent("run bash", "model", "system", |_| true)?
+        assert result == "DONE"
+    }
+}
+
+test "scope runs two forks and joins both results" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let sum: u64 = scope(max_concurrency = 2u64) {
+            let t1 = fork { 20u64 + 22u64 }
+            let t2 = fork { 9u64 }
+            let r1: std.Result<u64, std.tasks.NoError> = std.tasks.Task.join(move t1)
+            let r2: std.Result<u64, std.tasks.NoError> = std.tasks.Task.join(move t2)
+            match r1 {
+                std.Result.Ok { value } => value,
+                std.Result.Err { .. } => 0u64,
+            } + match r2 {
+                std.Result.Ok { value } => value,
+                std.Result.Err { .. } => 0u64,
+            }
+        }
+        assert sum == 51u64
+    }
+}
+
+test "tool_task parses input and returns subagent summary" {
+    provide { ScriptedProvider([StubTurn { text: "SUMMARY", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.Tasks.Deterministic, std.sys.Dns.Memory } {
+        let result: str = tool_task("{\"prompt\":\"do it\",\"model\":\"m\",\"system\":\"s\"}")?
+        assert result == "SUMMARY"
+    }
+}
