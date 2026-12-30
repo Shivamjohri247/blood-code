@@ -34,3 +34,19 @@ test "run_agent: stops at max_turns" {
         assert outcome.stop_reason == "max_turns"
     }
 }
+
+test "run_agent: assistant text and tool_result content are appended to session log" {
+    provide { ScriptedProvider([
+        StubTurn { text: "", calls: [ToolCall { id: "c1", name: "bash", input: "{\"command\":\"echo hi\"}" }], stop_reason: "tool_use" },
+        StubTurn { text: "done now", calls: [], stop_reason: "end_turn" },
+    ]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+        let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(), session_id: "t", session_dir: "test-sess-append", cwd: "." }
+        let _outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+        let path: str = std.path.join_in(std.path.host_flavor(), "test-sess-append", "session.jsonl")
+        let lines: Vec<agent.SessionLine> = agent.read_session(path)
+        let texts: Vec<str> = lines.map(|l| l.content.clone())
+        let joined: str = std.text.join(texts, "\n")
+        assert joined.contains("done now")
+        assert joined.contains("hi")
+    }
+}

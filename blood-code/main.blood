@@ -50,23 +50,25 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
         prompt = buf.into_str_lossy()
     }
 
-    let cwd: str = match std.sys.Env.var("PWD") { .Some(p) => p.clone(), .None => "." }
+    let cwd: str = match std.sys.Env.var("PWD") { .Some(p) => p, .None => "." }
     let sessions_root: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "sessions")
     let resume_or_continue: bool = cli.resume != "" || cli.continue_opt
     let session_id: str = if resume_or_continue {
-        let id: str = if cli.resume != "" { cli.resume.clone() } else { agent.continue_id(sessions_root.clone(), cwd.clone()) }
+        let id: str = if cli.resume != "" { cli.resume } else { agent.continue_id(sessions_root, cwd) }
         id
     } else {
         agent.session_id()
     }
-    let session_dir: str = agent.session_dir(session_id.clone())
+    let session_dir: str = agent.session_dir(session_id)
     let history: Vec<agent.Msg> = if resume_or_continue {
-        let path: str = std.path.join_in(std.path.host_flavor(), session_dir.clone(), "session.jsonl")
+        let path: str = std.path.join_in(std.path.host_flavor(), session_dir, "session.jsonl")
         let h: Vec<agent.Msg> = session_to_msgs(agent.read_session(path))
         if h.len() == 0u64 { [agent.Msg.User { text: prompt.clone() }] } else { h }
     } else {
         [agent.Msg.User { text: prompt.clone() }]
     }
+
+    let system_context: str = agent.load_project_context(cwd)
 
     match resolved.kind {
         agent.ProviderKind.Anthropic => {
@@ -77,7 +79,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
             }
             let req: agent.TurnRequest = agent.TurnRequest {
                 model: resolved.model.clone(),
-                system: "",
+                system: system_context,
                 messages: history.clone(),
                 tools: agent.tool_specs(),
                 session_id: session_id.clone(),
@@ -103,7 +105,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
             }
             let req: agent.TurnRequest = agent.TurnRequest {
                 model: resolved.model.clone(),
-                system: "",
+                system: system_context,
                 messages: history.clone(),
                 tools: agent.tool_specs(),
                 session_id: session_id.clone(),

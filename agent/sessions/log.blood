@@ -1,6 +1,6 @@
 namespace agent
 
-@derive(std.Eq, std.Json)
+@derive(std.Eq, std.Json, std.Copy)
 pub enum SessionLineKind { Meta, Message }
 
 @derive(std.Json)
@@ -48,9 +48,12 @@ pub fn append_msg(dir: str, id: str, line: SessionLine) needs { std.sys.Fs } fai
     std.sys.Fs.write_all(fd, out.view_of())?
 }
 
-pub fn append_msg_with(dir: str, id: str, role: str, content: str, model: str, cwd: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
-    let line: SessionLine = SessionLine { kind: SessionLineKind.Message, id: id.clone(), ts_ns: std.time.wall_ns().to_u64(), role: role.clone(), content: content.clone(), model: model.clone(), cwd: cwd.clone() }
-    append_msg(dir, id.clone(), line)?
+pub struct AppendMsg { pub id: str, pub role: str, pub content: str, pub model: str, pub cwd: str }
+
+pub fn append_msg_with(dir: str, move args: AppendMsg) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let id: str = args.id.clone()
+    let line: SessionLine = SessionLine { kind: SessionLineKind.Message, id: args.id, ts_ns: std.time.wall_ns().to_u64(), role: args.role, content: args.content, model: args.model, cwd: args.cwd }
+    append_msg(dir, id, line)?
 }
 
 pub fn read_session(path: str) -> Vec<SessionLine> needs { std.sys.Fs } {

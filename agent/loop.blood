@@ -17,7 +17,7 @@ pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> b
         let turn_req: TurnRequest = TurnRequest { model: model.clone(), system: system.clone(), messages: history.clone(), tools: tools.clone(), session_id: req.session_id.clone(), session_dir: req.session_dir.clone(), cwd: req.cwd.clone() }
         let result: TurnResult = Provider.stream(turn_req, on_event)?
         history.push(Msg.Assistant { text: result.text.clone(), calls: result.calls.clone() })
-        if req.session_dir != "" { append_msg_with(req.session_dir, req.session_id, "assistant", result.text, req.model, req.cwd)? }
+        if req.session_dir != "" { append_msg_with(req.session_dir, move agent.AppendMsg { id: req.session_id.clone(), role: "assistant", content: result.text, model: req.model.clone(), cwd: req.cwd.clone() })? }
         if result.calls.len() == 0u64 {
             stop_reason = result.stop_reason
             break ()
@@ -28,7 +28,7 @@ pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> b
                 ToolError { detail } => { is_error = true; detail }
             }
             history.push(Msg.ToolResult { call_id: call.id.clone(), content: content.clone(), is_error: is_error })
-            if req.session_dir != "" { append_msg_with(req.session_dir, req.session_id, "tool_result", content, req.model, req.cwd)? }
+            if req.session_dir != "" { append_msg_with(req.session_dir, move agent.AppendMsg { id: req.session_id.clone(), role: "tool_result", content: content, model: req.model.clone(), cwd: req.cwd.clone() })? }
         }
         if turns >= config.max_turns {
             stop_reason = "max_turns"

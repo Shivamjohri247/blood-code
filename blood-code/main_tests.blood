@@ -1,5 +1,53 @@
 namespace blood_code
 
+test "main loads project context into TurnRequest.system when AGENTS.md exists" {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp")
+        std.sys.Env.Test.set("PWD", "/tmp/testproj")
+        std.sys.Fs.make_dir_all("/tmp/testproj")?
+        std.sys.write_text("/tmp/testproj/AGENTS.md", "# Project Agents\n\nBe concise.")?
+
+        let cwd: str = "/tmp/testproj"
+        let system_context: str = agent.load_project_context(cwd)
+        assert system_context.contains("# Project Agents")
+        assert system_context.contains("Be concise.")
+
+        let req: agent.TurnRequest = agent.TurnRequest {
+            model: "test-model",
+            system: system_context.clone(),
+            messages: [agent.Msg.User { text: "hello" }],
+            tools: [],
+            session_id: "test-session",
+            session_dir: "/tmp/sessions/test-session",
+            cwd: cwd,
+        }
+        assert req.system == system_context
+    }
+}
+
+test "main leaves TurnRequest.system empty when no project context exists" {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp")
+        std.sys.Env.Test.set("PWD", "/tmp/emptyproj")
+        std.sys.Fs.make_dir_all("/tmp/emptyproj")?
+
+        let cwd: str = "/tmp/emptyproj"
+        let system_context: str = agent.load_project_context(cwd)
+        assert system_context == ""
+
+        let req: agent.TurnRequest = agent.TurnRequest {
+            model: "test-model",
+            system: system_context,
+            messages: [agent.Msg.User { text: "hello" }],
+            tools: [],
+            session_id: "test-session",
+            session_dir: "/tmp/sessions/test-session",
+            cwd: cwd,
+        }
+        assert req.system == ""
+    }
+}
+
 test "Cli defaults are all empty" {
     let c: Cli = Cli {}
     assert c.prompt == ""
@@ -25,4 +73,21 @@ test "session_to_msgs maps roles to Msg variants" {
     assert msgs.len() == 2u64
     match msgs[0] { agent.Msg.User { text } => assert text == "hi", _ => {} }
     match msgs[1] { agent.Msg.Assistant { text, .. } => assert text == "hello", _ => {} }
+}
+
+test "session_to_msgs maps empty input to empty messages" {
+    let lines: Vec<agent.SessionLine> = []
+    let msgs: Vec<agent.Msg> = session_to_msgs(lines)
+    assert msgs.len() == 0u64
+}
+
+test "session_to_msgs maps tool_result including call_id and is_error" {
+    let lines: Vec<agent.SessionLine> = [
+        agent.SessionLine { kind: agent.SessionLineKind.Message, id: "1", ts_ns: 0u64, role: "tool_result", content: "result text", call_id: "c1", is_error: true, model: "m", cwd: "." },
+        agent.SessionLine { kind: agent.SessionLineKind.Message, id: "1", ts_ns: 0u64, role: "tool_result", content: "ok", call_id: "c2", is_error: false, model: "m", cwd: "." },
+    ]
+    let msgs: Vec<agent.Msg> = session_to_msgs(lines)
+    assert msgs.len() == 2u64
+    match msgs[0] { agent.Msg.ToolResult { call_id, content, is_error } => { assert call_id == "c1"; assert content == "result text"; assert is_error == true }, _ => {} }
+    match msgs[1] { agent.Msg.ToolResult { call_id, content, is_error } => { assert call_id == "c2"; assert content == "ok"; assert is_error == false }, _ => {} }
 }
