@@ -1,0 +1,20 @@
+namespace agent
+
+pub fn tool_task(input: str) -> str needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let prompt: str = try { require_str(c, "prompt")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let model: str = match try { c.opt_field("model")? } catch { _ => .None } {
+        .Some(sub) => try { sub.as_str()? } catch { _ => "" }
+        .None => ""
+    }
+    let system: str = match try { c.opt_field("system")? } catch { _ => .None } {
+        .Some(sub) => try { sub.as_str()? } catch { _ => "" }
+        .None => ""
+    }
+    let result: str = try { run_subagent(prompt, model, system, |_| true)? } catch {
+        ProviderError.NoKey { provider } => fail ToolError { detail: "subagent no key: $provider" }
+        ProviderError.Transport { detail } => fail ToolError { detail: detail }
+        ProviderError.BadStatus { status, body } => fail ToolError { detail: "subagent bad status $status: $body" }
+    }
+    clamp_output(result)
+}
