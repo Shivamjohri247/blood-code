@@ -109,6 +109,58 @@ pub fn build_request_openai(req: agent.TurnRequest) -> str {
     out.into_str_lossy()
 }
 
+pub layer OpenAi(cfg: OpenAiConfig): agent.Provider
+    needs { http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } {
+    fn stream(req: agent.TurnRequest, on_event: |agent.LlmEvent| -> bool) -> agent.TurnResult fails { agent.ProviderError } {
+        if cfg.api_key == "" { fail agent.ProviderError.NoKey { provider: "openai" } }
+        let url: str = std.path.join_in(std.path.host_flavor(), cfg.base_url, "chat/completions")
+        let rq: http.ClientRequest = http.ClientRequest.post(url)
+        rq = try { rq.with_bearer(cfg.api_key)? } catch { _ => fail agent.ProviderError.Transport { detail: "bad bearer header" } }
+        if cfg.referer != "" {
+            rq = try { rq.with_header("HTTP-Referer", cfg.referer)? } catch { _ => fail agent.ProviderError.Transport { detail: "bad referer header" } }
+        }
+        rq = rq.with_json_body(build_request_openai(req))
+        rq = rq.with_timeout(http.ClientTimeout.streaming())
+        let s: http.HttpStream = try { http.HttpStream.open(rq, http.StreamConfig.default())? } catch { _ => fail agent.ProviderError.Transport { detail: "stream open failed" } }
+        defer http.HttpStream.close(move s)
+        if !http.HttpStream.is_ok(s) {
+            fail agent.ProviderError.BadStatus { status: http.HttpStream.status(s), body: "" }
+        }
+        let parser: http.SseParser = http.SseParser.new()
+        let st: OpenAiState = OpenAiState { slot_idx: [], slot_ids: [] }
+        let text_parts: Vec<str> = []
+        let starts: Vec<agent.CallStart> = []
+        let pairs: Vec<agent.PartialPair> = []
+        let stop_reason: str = ""
+        let in_tok: u64 = 0u64
+        let out_tok: u64 = 0u64
+        let cont: bool = true
+        loop {
+            let step: Option<http.SseEvent> = try { http.HttpStream.next_sse(mut s, mut parser)? } catch { _ => Option.None }
+            match step {
+                .None => break ()
+                .Some(ev) => {
+                    let evs: Vec<agent.LlmEvent> = translate_openai(mut st, ev)
+                    for e in evs {
+                        match e {
+                            agent.LlmEvent.TextDelta { text } => text_parts.push(text.clone())
+                            agent.LlmEvent.ToolUseStart { id, name } => starts.push(agent.CallStart { id: id.clone(), name: name.clone() })
+                            agent.LlmEvent.ToolInputJson { id, partial } => pairs.push(agent.PartialPair { id: id.clone(), text: partial.clone() })
+                            agent.LlmEvent.MessageDelta { stop_reason: sr } => stop_reason = sr.clone()
+                            agent.LlmEvent.Usage { input, output } => { in_tok = input; out_tok = output }
+                            _ => {}
+                        }
+                        if !on_event(e) { cont = false; break () }
+                    }
+                    if !cont { break () }
+                }
+            }
+        }
+        if !cont { http.HttpStream.abort(mut s) }
+        agent.TurnResult { text: std.text.join(text_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
+    }
+}
+
 priv fn build_messages_openai(mut out: std.bytes.Bytes, msgs: Vec<agent.Msg>, first_in: bool) {
     let first: bool = first_in
     for m in msgs {
