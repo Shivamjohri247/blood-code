@@ -1,7 +1,6 @@
 namespace perf_light
 
 pub fn main() -> u8 needs { std.sys.Host } {
-    // Minimal loop-entering workload: one text-only turn, no tool calls
     provide { agent.ScriptedProvider([
         agent.StubTurn { text: "done", calls: [], stop_reason: "end_turn" },
     ]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {

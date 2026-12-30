@@ -1,7 +1,6 @@
 namespace perf
 
 pub fn main() -> u8 needs { std.sys.Host } {
-    // 50 turns with bash tool calls doing file I/O (grows history)
     let script: Vec<agent.StubTurn> = []
     loop (i: u64 = 0u64) {
         if i >= 50u64 { break () }
