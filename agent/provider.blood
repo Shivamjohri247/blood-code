@@ -1,0 +1,5 @@
+namespace agent
+
+pub service Provider {
+    fn stream(req: TurnRequest, on_event: |LlmEvent| -> bool) -> TurnResult fails { ProviderError };
+}
