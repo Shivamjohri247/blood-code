@@ -1,0 +1,21 @@
+namespace perf
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    provide { agent.ScriptedProvider([
+        agent.StubTurn { text: "", calls: [agent.ToolCall { id: "c1", name: "bash", input: "{\"command\":\"echo 1\"}" }], stop_reason: "tool_use" },
+        agent.StubTurn { text: "", calls: [agent.ToolCall { id: "c2", name: "bash", input: "{\"command\":\"echo 2\"}" }], stop_reason: "tool_use" },
+        agent.StubTurn { text: "", calls: [agent.ToolCall { id: "c3", name: "bash", input: "{\"command\":\"echo 3\"}" }], stop_reason: "tool_use" },
+        agent.StubTurn { text: "", calls: [agent.ToolCall { id: "c4", name: "bash", input: "{\"command\":\"echo 4\"}" }], stop_reason: "tool_use" },
+        agent.StubTurn { text: "", calls: [agent.ToolCall { id: "c5", name: "bash", input: "{\"command\":\"echo 5\"}" }], stop_reason: "tool_use" },
+        agent.StubTurn { text: "", calls: [agent.ToolCall { id: "c6", name: "bash", input: "{\"command\":\"echo 6\"}" }], stop_reason: "tool_use" },
+        agent.StubTurn { text: "", calls: [agent.ToolCall { id: "c7", name: "bash", input: "{\"command\":\"echo 7\"}" }], stop_reason: "tool_use" },
+        agent.StubTurn { text: "done", calls: [], stop_reason: "end_turn" },
+    ]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+        let req: agent.TurnRequest = agent.TurnRequest {
+            model: "test", system: "", messages: [agent.Msg.User { text: "run 8 tools" }],
+            tools: agent.tool_specs([]), session_id: "perf", session_dir: "/tmp/perf", cwd: "."
+        }
+        let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |_| true, [])? } catch { _ => agent.LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+        0u8
+    }
+}
