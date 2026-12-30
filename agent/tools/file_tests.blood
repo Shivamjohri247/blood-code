@@ -1,0 +1,48 @@
+namespace agent
+
+test "tool_read reads a file" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/file_tests")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/file_tests/a.txt", "hello world")? } catch { _ => () }
+        let r: str = try { tool_read("{\"path\":\"/tmp/file_tests/a.txt\"}")? } catch { _ => "" }
+        assert r == "hello world"
+    }
+}
+
+test "tool_write creates parent dirs and writes" {
+    provide { std.sys.MemFs() } {
+        let r: str = try { tool_write("{\"path\":\"/tmp/file_tests/sub/b.txt\",\"content\":\"bees\"}")? } catch { _ => "" }
+        assert r.contains("wrote /tmp/file_tests/sub/b.txt")
+        let back: str = try { std.sys.Fs.read_text("/tmp/file_tests/sub/b.txt")? } catch { _ => "" }
+        assert back == "bees"
+    }
+}
+
+test "tool_edit single match replaces" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/file_tests")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/file_tests/edit.txt", "foo bar foo")? } catch { _ => () }
+        let r: str = try { tool_edit("{\"path\":\"/tmp/file_tests/edit.txt\",\"old_string\":\"bar\",\"new_string\":\"BAZ\"}")? } catch { _ => "" }
+        assert r.contains("edited")
+        let back: str = try { std.sys.Fs.read_text("/tmp/file_tests/edit.txt")? } catch { _ => "" }
+        assert back == "foo BAZ foo"
+    }
+}
+
+test "tool_edit no match errors" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/file_tests")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/file_tests/edit2.txt", "hello")? } catch { _ => () }
+        let detail: str = try { tool_edit("{\"path\":\"/tmp/file_tests/edit2.txt\",\"old_string\":\"zzz\",\"new_string\":\"x\"}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("not found")
+    }
+}
+
+test "tool_edit two matches errors" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/file_tests")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/file_tests/edit3.txt", "rep rep")? } catch { _ => () }
+        let detail: str = try { tool_edit("{\"path\":\"/tmp/file_tests/edit3.txt\",\"old_string\":\"rep\",\"new_string\":\"x\"}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("more than once")
+    }
+}

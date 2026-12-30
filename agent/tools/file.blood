@@ -1,0 +1,67 @@
+namespace agent
+
+pub fn tool_read(input: str) -> str needs { std.sys.Fs } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let path: str = try { require_str(c, "path")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let text: str = try { std.sys.Fs.read_text(path)? } catch {
+        _ => fail ToolError { detail: "read: cannot read '$path'" }
+    }
+    clamp_output(text)
+}
+
+pub fn tool_write(input: str) -> str needs { std.sys.Fs } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let path: str = try { require_str(c, "path")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let content: str = try { require_str(c, "content")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let dir: str = try { std.path.parent_in(std.path.host_flavor(), path)? } catch { _ => "" }
+    if dir != "" {
+        try { std.sys.Fs.make_dir_all(dir)? } catch {
+            _ => fail ToolError { detail: "write: cannot make parent dir '$dir'" }
+        }
+    }
+    try { std.sys.write_text(path, content)? } catch {
+        _ => fail ToolError { detail: "write: cannot write '$path'" }
+    }
+    "wrote $path"
+}
+
+pub fn tool_edit(input: str) -> str needs { std.sys.Fs } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let path: str = try { require_str(c, "path")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let old_s: str = try { require_str(c, "old_string")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let new_s: str = try { require_str(c, "new_string")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let text: str = try { std.sys.Fs.read_text(path)? } catch {
+        _ => fail ToolError { detail: "edit: cannot read '$path'" }
+    }
+    let first: u64 = try { std.text.find(text, old_s)? } catch {
+        std.NotFound => fail ToolError { detail: "edit: old_string not found in '$path'" }
+    }
+    let after: u64 = first + old_s.len()
+    let second: u64 = try { std.text.find_from(text, old_s, after)? } catch {
+        std.NotFound => 0u64
+    }
+    if second != 0u64 { fail ToolError { detail: "edit: old_string occurs more than once in '$path'" } }
+    let replaced: str = replace_at(text, first, old_s, new_s)
+    try { std.sys.write_text(path, replaced)? } catch {
+        _ => fail ToolError { detail: "edit: cannot write '$path'" }
+    }
+    "edited $path"
+}
+
+priv fn replace_at(hay: str, at: u64, old_s: str, new_s: str) -> str {
+    let out: str = ""
+    let i: u64 = 0u64
+    for c in hay.chars() {
+        if i == at { break () }
+        std.text.push_scalar(mut out, c)
+        i = i + 1u64
+    }
+    std.text.push(mut out, new_s)
+    let tail_start: u64 = at + old_s.len()
+    let j: u64 = 0u64
+    for c in hay.chars() {
+        if j >= tail_start { std.text.push_scalar(mut out, c) }
+        j = j + 1u64
+    }
+    out
+}
