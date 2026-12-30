@@ -1,0 +1,24 @@
+namespace agent
+
+pub fn tool_ls(input: str) -> str needs { std.sys.Fs } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let path: str = match opt_field(c, "path") {
+        .Some(p) => { let v: str = try { p.as_str()? } catch { _ => "." }; if v == "" { "." } else { v } }
+        .None => "."
+    }
+    let entries: Vec<std.sys.DirEntry> = try { std.sys.Fs.list(path)? } catch {
+        _ => fail ToolError { detail: "ls: cannot list '$path'" }
+    }
+    let out_lines: Vec<str> = []
+    for e in entries {
+        let marker: str = match e.kind {
+            std.sys.FileKind.Dir => "/"
+            _ => ""
+        }
+        let line: str = ""
+        std.text.push(mut line, e.name)
+        std.text.push(mut line, marker)
+        out_lines.push(line)
+    }
+    std.text.join(out_lines, "\n")
+}

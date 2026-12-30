@@ -1,0 +1,11 @@
+namespace agent
+
+test "ls tool lists entries with dir marker" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/ls_tests/sub")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/ls_tests/file.txt", "x")? } catch { _ => () }
+        let r: str = try { tool_ls("{\"path\":\"/tmp/ls_tests\"}")? } catch { _ => "" }
+        assert r.contains("sub/")
+        assert r.contains("file.txt")
+    }
+}
