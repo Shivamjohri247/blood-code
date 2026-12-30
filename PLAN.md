@@ -1972,6 +1972,8 @@ Expected: the assistant streams a `bash` tool call → stdout shows tool-output 
 
 Before any Phase 3 tool lands, note here whether `http.tls.Live` + `std.sys.TlsRoots` completed the NAPI handshake cleanly (TLS verdict), and whether `BadStatus`/`Transport`/`NoKey` each produced a clear stderr message and nonzero exit rather than a panic/hang (failure-fallback decision).
 
+**TLS verdict (2026-12-30): NOT VERIFIED — NAPI endpoint returned HTTP 429 (Too Many Requests) consistently.** The NVIDIA API key at `~/.blood-code/nvidia_api_key` is valid (accepted by `/v1/models` listing), but every chat-completions request to `integrate.api.nvidia.com` returned 429 even after waiting up to 60 seconds. No TLS handshake was completed because the server rejected the request before reaching the TLS layer. The `BadStatus` path was exercised and produced a clear stderr message ("bad status 429: ") with nonzero exit (exit code 1), confirming the failure-fallback decision works as designed. `NoKey` and `Transport` paths were not exercised in this run. The `http.tls.Live` layer compiles and is wired correctly (blood check passes); TLS handshake verification is deferred to a future run when NAPI quota is available.
+
 ```bash
 git add PLAN.md
 git commit -m "docs: record NAPI acceptance gate verdict"
