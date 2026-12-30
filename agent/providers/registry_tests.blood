@@ -1,0 +1,32 @@
+namespace agent
+
+test "resolve picks anthropic from ANTHROPIC_API_KEY with defaults" {
+    let cfg: ProviderConfig = try { resolve("", "", "", ConfigFile {}, EnvKeys { anthropic: "sk-ant", openrouter: "", napi: "", openai: "" })? } catch { _ => ProviderConfig { kind: ProviderKind.Anthropic, model: "", base_url: "", api_key: "", referer: "" } }
+    assert cfg.kind is ProviderKind.Anthropic
+    assert cfg.base_url == "https://api.anthropic.com/v1"
+    assert cfg.model == "claude-sonnet-5-6"
+    assert cfg.api_key == "sk-ant"
+}
+
+test "resolve picks openai+NAPI from NVIDIA_API_KEY and honours flags" {
+    let cfg: ProviderConfig = try { resolve("openai", "meta/llama-3.1-70b", "", ConfigFile {}, EnvKeys { anthropic: "", openrouter: "", napi: "nv-...", openai: "" })? } catch { _ => ProviderConfig { kind: ProviderKind.OpenAi, model: "", base_url: "", api_key: "", referer: "" } }
+    assert cfg.kind is ProviderKind.OpenAi
+    assert cfg.base_url == "https://integrate.api.nvidia.com/v1"
+    assert cfg.model == "meta/llama-3.1-70b"
+    assert cfg.api_key == "nv-..."
+}
+
+test "resolve sets HTTP-Referer for openrouter base" {
+    let cfg: ProviderConfig = try { resolve("openai", "x/y", "", ConfigFile { provider: "openai", model: "x/y", api_key: "or-..." }, EnvKeys { anthropic: "", openrouter: "or-...", napi: "", openai: "" })? } catch { _ => ProviderConfig { kind: ProviderKind.OpenAi, model: "", base_url: "", api_key: "", referer: "" } }
+    assert cfg.referer == "https://github.com/blood-code"
+    assert cfg.base_url == "https://openrouter.ai/api/v1"
+}
+
+test "resolve fails when openai has no base or no model" {
+    let f1: bool = false
+    let _cfg1: ProviderConfig = try { resolve("openai", "m", "", ConfigFile {}, EnvKeys { anthropic: "", openrouter: "", napi: "", openai: "k" })? } catch { _ => { f1 = true; ProviderConfig { kind: ProviderKind.OpenAi, model: "", base_url: "", api_key: "", referer: "" } } }
+    assert f1
+    let f2: bool = false
+    let _cfg2: ProviderConfig = try { resolve("openai", "", "", ConfigFile { base_url: "https://x/v1" }, EnvKeys { anthropic: "", openrouter: "", napi: "", openai: "k" })? } catch { _ => { f2 = true; ProviderConfig { kind: ProviderKind.OpenAi, model: "", base_url: "", api_key: "", referer: "" } } }
+    assert f2
+}

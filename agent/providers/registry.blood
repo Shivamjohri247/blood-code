@@ -1,0 +1,60 @@
+namespace agent
+
+@derive(std.Copy)
+pub enum ProviderKind { Anthropic, OpenAi }
+
+pub struct ProviderConfig { pub kind: ProviderKind, pub model: str, pub base_url: str, pub api_key: str, pub referer: str }
+
+@derive(std.Json)
+pub struct ConfigFile { pub provider: str = "", pub model: str = "", pub base_url: str = "", pub api_key: str = "" }
+
+pub struct EnvKeys { pub anthropic: str = "", pub openrouter: str = "", pub napi: str = "", pub openai: str = "" }
+
+pub struct ResolveError { pub detail: str }
+
+pub fn load_config(path: str) -> ConfigFile needs { std.sys.Fs } {
+    let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
+    if !exists { return ConfigFile {} }
+    let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+    let cfg: ConfigFile = try { std.json.decode<ConfigFile>(text)? } catch { _ => ConfigFile {} }
+    cfg
+}
+
+pub fn resolve(provider_flag: str, model_flag: str, base_flag: str, cfg: ConfigFile, keys: EnvKeys) -> ProviderConfig fails { ResolveError } {
+    let provider: str = provider_flag
+    if provider == "" { provider = cfg.provider }
+    if provider == "" && keys.anthropic != "" { provider = "anthropic" }
+    if provider == "" && (keys.openrouter != "" || keys.napi != "" || keys.openai != "") { provider = "openai" }
+    if provider == "" { fail ResolveError { detail: "no provider: pass --provider/--model or set an API key env" } }
+    if provider == "anthropic" {
+        let api_key: str = keys.anthropic
+        if api_key == "" { api_key = cfg.api_key }
+        let base_url: str = base_flag
+        if base_url == "" { base_url = cfg.base_url }
+        if base_url == "" { base_url = "https://api.anthropic.com/v1" }
+        let model: str = model_flag
+        if model == "" { model = cfg.model }
+        if model == "" { model = "claude-sonnet-5-6" }
+        if api_key == "" { fail ResolveError { detail: "no Anthropic key: set ANTHROPIC_API_KEY" } }
+        return ProviderConfig { kind: ProviderKind.Anthropic, model: model.clone(), base_url: base_url.clone(), api_key: api_key.clone(), referer: "" }
+    }
+    if provider == "openai" {
+        let api_key: str = keys.openrouter
+        if api_key == "" { api_key = keys.napi }
+        if api_key == "" { api_key = keys.openai }
+        if api_key == "" { api_key = cfg.api_key }
+        let base_url: str = base_flag
+        if base_url == "" { base_url = cfg.base_url }
+        if base_url == "" && keys.napi != "" { base_url = "https://integrate.api.nvidia.com/v1" }
+        if base_url == "" && keys.openrouter != "" { base_url = "https://openrouter.ai/api/v1" }
+        if base_url == "" { fail ResolveError { detail: "openai provider needs --base-url or config base_url" } }
+        let model: str = model_flag
+        if model == "" { model = cfg.model }
+        if model == "" { fail ResolveError { detail: "openai provider needs --model" } }
+        let referer: str = ""
+        if base_url.contains("openrouter") { referer = "https://github.com/blood-code" }
+        if api_key == "" { fail ResolveError { detail: "no key: set OPENROUTER_API_KEY / NVIDIA_API_KEY / OPENAI_API_KEY" } }
+        return ProviderConfig { kind: ProviderKind.OpenAi, model: model.clone(), base_url: base_url.clone(), api_key: api_key.clone(), referer: referer.clone() }
+    }
+    fail ResolveError { detail: "unknown provider: $provider (anthropic or openai)" }
+}
