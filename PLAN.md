@@ -95,6 +95,7 @@ These four points deviate from SPEC.md as written. Each is a reuse-or-reality ca
 | Session-log write failure aborts the run (append-only means prior lines survive; `--continue` resumes) | Make append best-effort if it bites |
 | Subagent cancellation does not propagate from the parent (`scope_enter`/`scope_exit` sealed to `std.tasks`; `scope_token()` cannot escape its scope block — probe-verified) | Cooperative cancel check via a shared flag if cancellation ever matters |
 | Live HTTP streams open without a cancel token (`scope_token()` is scope-only — probe-verified); mid-stream interruption is `on_event` returning false + `defer` close | Thread a scope-owned token into `open_with_cancel` if Ctrl-C mid-stream ever matters |
+| main() continue-fallback to [User prompt] when history empty is not unit-tested (main() performs real provider I/O). continue_id/read_session components are proven; main() integration path verified by code review. | If main() takes a stubbable provider + config, add a test with empty session asserting fallback message is used |
 
 ### Build-time probe queue (resolved at each task's first `blood build`/`blood test`)
 
