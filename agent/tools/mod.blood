@@ -25,15 +25,27 @@ priv fn require_str(c: std.json.Cursor, key: str) -> str fails { ToolError } {
 
 pub fn tool_specs() -> Vec<ToolSpec> {
     let specs: Vec<ToolSpec> = []
-    specs.push(ToolSpec {
-        name: "bash",
-        description: "Run a shell command via /bin/sh -c and return its stdout and stderr.",
-        schema: "{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}",
-    })
+    specs.push(ToolSpec { name: "bash", description: "Run a shell command via /bin/sh -c and return its stdout and stderr.", schema: "{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}" })
+    specs.push(ToolSpec { name: "read", description: "Read a file and return its contents (truncated to ~4KB).", schema: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}" })
+    specs.push(ToolSpec { name: "write", description: "Write content to a file, creating parent directories.", schema: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"}},\"required\":[\"path\",\"content\"]}" })
+    specs.push(ToolSpec { name: "edit", description: "Replace a unique occurrence of old_string with new_string in a file.", schema: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"old_string\":{\"type\":\"string\"},\"new_string\":{\"type\":\"string\"}},\"required\":[\"path\",\"old_string\",\"new_string\"]}" })
+    specs.push(ToolSpec { name: "glob", description: "Find files matching a glob pattern under a root.", schema: "{\"type\":\"object\",\"properties\":{\"pattern\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"}},\"required\":[\"pattern\"]}" })
+    specs.push(ToolSpec { name: "grep", description: "Search file contents for a regex pattern.", schema: "{\"type\":\"object\",\"properties\":{\"pattern\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"}},\"required\":[\"pattern\"]}" })
+    specs.push(ToolSpec { name: "ls", description: "List directory entries.", schema: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[]}" })
+    specs.push(ToolSpec { name: "todowrite", description: "Manage a todo list (add/done/list).", schema: "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"},\"id\":{\"type\":\"integer\"},\"path\":{\"type\":\"string\"}},\"required\":[\"action\"]}" })
+    specs.push(ToolSpec { name: "webfetch", description: "Fetch a URL and return its text content (HTML stripped).", schema: "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}" })
     specs
 }
 
-pub fn execute_tool(name: str, input: str) -> str needs { std.sys.Process } fails { ToolError } {
+pub fn execute_tool(name: str, input: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.Tls, http.HostLookup } fails { ToolError } {
     if name == "bash" { return try { tool_bash(input)? } catch { _ => fail ToolError { detail: "bash: tool error" } } }
+    if name == "read" { return try { tool_read(input)? } catch { _ => fail ToolError { detail: "read: tool error" } } }
+    if name == "write" { return try { tool_write(input)? } catch { _ => fail ToolError { detail: "write: tool error" } } }
+    if name == "edit" { return try { tool_edit(input)? } catch { _ => fail ToolError { detail: "edit: tool error" } } }
+    if name == "glob" { return try { tool_glob(input)? } catch { _ => fail ToolError { detail: "glob: tool error" } } }
+    if name == "grep" { return try { tool_grep(input)? } catch { _ => fail ToolError { detail: "grep: tool error" } } }
+    if name == "ls" { return try { tool_ls(input)? } catch { _ => fail ToolError { detail: "ls: tool error" } } }
+    if name == "todowrite" { return try { tool_todo(input)? } catch { _ => fail ToolError { detail: "todowrite: tool error" } } }
+    if name == "webfetch" { return try { tool_webfetch(input)? } catch { _ => fail ToolError { detail: "webfetch: tool error" } } }
     fail ToolError { detail: "unknown tool: $name" }
 }
