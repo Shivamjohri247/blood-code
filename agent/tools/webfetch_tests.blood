@@ -1,0 +1,13 @@
+namespace agent
+
+test "strip_tags removes tags" {
+    assert strip_tags("<p>hello</p>") == "hello"
+}
+
+test "strip_tags handles nested tags" {
+    assert strip_tags("<div><b>hi</b> there</div>") == "hi there"
+}
+
+test "strip_tags decodes entities" {
+    assert strip_tags("a &amp; b") == "a & b"
+}

@@ -1,0 +1,39 @@
+namespace agent
+
+pub fn strip_tags(src: str) -> str {
+    let out: str = ""
+    let in_tag: bool = false
+    let entity: str = ""
+    let in_entity: bool = false
+    for ch in src.chars() {
+        if in_tag {
+            if ch == '>' { in_tag = false }
+            continue ()
+        }
+        if ch == '<' { in_tag = true; continue () }
+        if in_entity {
+            std.text.push_scalar(mut entity, ch)
+            if ch == ';' {
+                std.text.push(mut out, html.decode_entities(entity))
+                entity = ""
+                in_entity = false
+            }
+            continue ()
+        }
+        if ch == '&' { in_entity = true; entity = "&"; continue () }
+        std.text.push_scalar(mut out, ch)
+    }
+    if in_entity { std.text.push(mut out, entity) }
+    out
+}
+
+pub fn tool_webfetch(input: str) -> str needs { std.sys.Net, std.sys.Fs, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let url: str = try { require_str(c, "url")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let req: http.ClientRequest = http.ClientRequest.get(url)
+    let body: str = try { http.get_text(req, http.StreamConfig.default())? } catch {
+        _ => fail ToolError { detail: "webfetch: failed to fetch '$url'" }
+    }
+    let text: str = strip_tags(body)
+    clamp_output(text)
+}
