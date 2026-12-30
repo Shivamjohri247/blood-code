@@ -1,0 +1,9 @@
+.blood/
+.blood-db/
+/scratch/
+target/
+*.db*
+__pycache__/
+.DS_Store
+.env
+.env.*
