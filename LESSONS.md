@@ -6,6 +6,7 @@ Blood-code-specific lessons learned. Read before starting work. Generic working 
 
 - **Delegate, don't drive.** The parent session orchestrates persona workers; it does not edit, commit, merge, or run gates inline. "Trivial edit / consistency check" is not a carve-out. See `[[delegate-to-subagents]]`.
 - **Fresh pull before worktree/merge.** `git fetch origin` + `git merge --ff-only origin/main` on the base before any `git worktree add` or merge/rebase. Avoids stale-base bugs. See `[[fresh-pull-before-worktree]]`.
+- **Push every verified commit; never strand verified work.** Standing guarantee: (1) fresh pull (`git fetch origin` + `git merge --ff-only origin/main`) before ANY worktree create or merge; (2) push every verified/complete commit to the remote at the earliest safe point (after verification + merge) — never leave verified work stranded unpushed; (3) in-progress work may stay local pending verification, but once verified it must be pushed. See `[[fresh-pull-before-worktree]]`.
 - **Verify by reproduction, not trust.** Every phase gets independent verification (reproduce the gates) + formal review before it is "ready". The orchestrator does not run gates inline; it spawns a verifier/reviewer worker.
 - **Worker claims are hypotheses.** Two false positives this session: a reviewer flagged `let tcs = tcs` as "dead code" (it is a required rebind — deleting it broke the build) and flagged a TLS-wiring redundancy (load-bearing). Reproduce every bug claim before acting on it. See `[[verify-by-reproduction]]`.
 
