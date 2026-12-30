@@ -1,0 +1,13 @@
+namespace blood_code
+
+test "render_event passes TextDelta text through" {
+    let r: Option<str> = render_event(agent.LlmEvent.TextDelta { text: "hello" })
+    let is_some: bool = match r { .Some(t) => { assert t == "hello"; true }, .None => false }
+    assert is_some
+}
+
+test "render_event returns None for tool-use events" {
+    let r: Option<str> = render_event(agent.LlmEvent.ToolUseStart { id: "c1", name: "bash" })
+    let is_none: bool = match r { .Some(_) => false, .None => true }
+    assert is_none
+}

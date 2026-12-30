@@ -1,0 +1,8 @@
+namespace blood_code
+
+pub fn render_event(ev: agent.LlmEvent) -> Option<str> {
+    match ev {
+        agent.LlmEvent.TextDelta { text } => .Some(text.clone())
+        _ => .None
+    }
+}
