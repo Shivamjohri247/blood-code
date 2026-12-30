@@ -1,0 +1,52 @@
+namespace agent
+
+pub fn compact_budget() -> u64 { 32000u64 }
+
+pub fn history_chars(history: Vec<Msg>) -> u64 {
+    let total: u64 = 0u64
+    for m in history {
+        match m {
+            Msg.User { text } => total = total + text.len()
+            Msg.Assistant { text, .. } => total = total + text.len()
+            Msg.ToolResult { content, .. } => total = total + content.len()
+        }
+    }
+    total
+}
+
+pub fn maybe_compress(move history: Vec<Msg>) -> Vec<Msg> needs { Provider } fails { ProviderError } {
+    if history_chars(history) <= compact_budget() { return history }
+    let keep_tail: u64 = 4u64
+    let recent: Vec<Msg> = []
+    let n: u64 = history.len()
+    let start: u64 = if n > keep_tail { n - keep_tail } else { 0u64 }
+    let i: u64 = start
+    loop {
+        if i >= n { break () }
+        recent.push(history[i].clone())
+        i = i + 1u64
+    }
+    let older: Vec<Msg> = []
+    let j: u64 = 0u64
+    loop {
+        if j >= start { break () }
+        older.push(history[j].clone())
+        j = j + 1u64
+    }
+    let sb: str = ""
+    std.text.push(mut sb, "Summarize the following conversation history concisely, preserving decisions, file paths, and tool results, for continuation.\n\n")
+    for m in older {
+        match m {
+            Msg.User { text } => { std.text.push(mut sb, "user: "); std.text.push(mut sb, text); std.text.push(mut sb, "\n") }
+            Msg.Assistant { text, .. } => { std.text.push(mut sb, "assistant: "); std.text.push(mut sb, text); std.text.push(mut sb, "\n") }
+            Msg.ToolResult { content, .. } => { std.text.push(mut sb, "tool: "); std.text.push(mut sb, content); std.text.push(mut sb, "\n") }
+        }
+    }
+    let turn_req: TurnRequest = TurnRequest { model: "summary", system: "", messages: [Msg.User { text: sb }], tools: [], session_id: "", session_dir: "", cwd: "" }
+    let result: TurnResult = Provider.stream(turn_req, |_| true)?
+    let summary: Msg = Msg.User { text: result.text }
+    let out: Vec<Msg> = []
+    out.push(summary)
+    for m in recent { out.push(m.clone()) }
+    out
+}

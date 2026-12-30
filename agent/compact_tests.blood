@@ -1,0 +1,29 @@
+namespace agent
+
+test "maybe_compress returns history unchanged under budget" {
+    provide { ScriptedProvider([StubTurn { text: "sum", calls: [], stop_reason: "end_turn" }]) } {
+        let h: Vec<Msg> = [Msg.User { text: "short" }]
+        let out: Vec<Msg> = maybe_compress(h)?
+        assert out.len() == 1u64
+    }
+}
+
+test "maybe_compress summarizes over-budget history keeping a tail" {
+    provide { ScriptedProvider([StubTurn { text: "SUMMARY", calls: [], stop_reason: "end_turn" }]) } {
+        let h: Vec<Msg> = []
+        loop (i: u64 = 0u64) {
+            if i >= 10u64 { break () }
+            let big: str = ""
+            loop (k: u64 = 0u64) {
+                if k >= 5000u64 { break () }
+                std.text.push_scalar(mut big, 120u32)
+                continue(k + 1u64)
+            }
+            h.push(Msg.User { text: big })
+            continue(i + 1u64)
+        }
+        let out: Vec<Msg> = maybe_compress(h.clone())?
+        assert out.len() == 5u64
+        match out[0] { Msg.User { text } => assert text == "SUMMARY", _ => {} }
+    }
+}
