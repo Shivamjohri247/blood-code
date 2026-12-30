@@ -37,7 +37,7 @@ pub fn tool_specs() -> Vec<ToolSpec> {
     specs
 }
 
-pub fn execute_tool(name: str, input: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.Tls, http.HostLookup } fails { ToolError } {
+pub fn execute_tool(name: str, input: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup } fails { ToolError } {
     if name == "bash" { return try { tool_bash(input)? } catch { _ => fail ToolError { detail: "bash: tool error" } } }
     if name == "read" { return try { tool_read(input)? } catch { _ => fail ToolError { detail: "read: tool error" } } }
     if name == "write" { return try { tool_write(input)? } catch { _ => fail ToolError { detail: "write: tool error" } } }
