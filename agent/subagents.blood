@@ -11,7 +11,8 @@ priv fn run_subagent_job(prompt: str, model: str, system: str, on_event: |LlmEve
         cwd: "",
     }
     let inner_cfg: LoopConfig = LoopConfig { max_turns: 6u64 }
-    let outcome: LoopOutcome = try { run_agent(inner_req, inner_cfg, on_event)? } catch {
+    let empty_handles: Vec<McpToolHandle> = []
+    let outcome: LoopOutcome = try { run_agent(inner_req, inner_cfg, on_event, empty_handles)? } catch {
         ProviderError.NoKey { provider } => fail ProviderError.NoKey { provider: provider }
         ProviderError.Transport { detail } => fail ProviderError.Transport { detail: detail }
         ProviderError.BadStatus { status, body } => fail ProviderError.BadStatus { status: status, body: body }

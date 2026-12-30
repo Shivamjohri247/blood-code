@@ -23,7 +23,7 @@ priv fn require_str(c: std.json.Cursor, key: str) -> str fails { ToolError } {
     }
 }
 
-pub fn tool_specs() -> Vec<ToolSpec> {
+pub fn tool_specs(mcp_handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
     let specs: Vec<ToolSpec> = []
     specs.push(ToolSpec { name: "bash", description: "Run a shell command via /bin/sh -c and return its stdout and stderr.", schema: "{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}" })
     specs.push(ToolSpec { name: "read", description: "Read a file and return its contents (truncated to ~4KB).", schema: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}" })
@@ -35,6 +35,8 @@ pub fn tool_specs() -> Vec<ToolSpec> {
     specs.push(ToolSpec { name: "todowrite", description: "Manage a todo list (add/done/list).", schema: "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"},\"id\":{\"type\":\"integer\"},\"path\":{\"type\":\"string\"}},\"required\":[\"action\"]}" })
     specs.push(ToolSpec { name: "webfetch", description: "Fetch a URL and return its text content (HTML stripped).", schema: "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}" })
     specs.push(ToolSpec { name: "task", description: "Launch a subagent with its own history and tool subset (no recursive task).", schema: "{\"type\":\"object\",\"properties\":{\"prompt\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"system\":{\"type\":\"string\"}},\"required\":[\"prompt\"]}" })
+    let mcp_specs: Vec<ToolSpec> = mcp_tool_specs(mcp_handles)
+    for s in mcp_specs { specs.push(s.clone()) }
     specs
 }
 
@@ -52,7 +54,10 @@ pub fn tool_specs_subagent() -> Vec<ToolSpec> {
     specs
 }
 
-pub fn execute_tool(name: str, input: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
+pub fn execute_tool(name: str, input: str, mcp_handles: Vec<McpToolHandle>) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
+    if name.starts_with("mcp__") {
+        return mcp_call(mcp_handles, name, input)?
+    }
     if name == "bash" { return try { tool_bash(input)? } catch { _ => fail ToolError { detail: "bash: tool error" } } }
     if name == "read" { return try { tool_read(input)? } catch { _ => fail ToolError { detail: "read: tool error" } } }
     if name == "write" { return try { tool_write(input)? } catch { _ => fail ToolError { detail: "write: tool error" } } }
