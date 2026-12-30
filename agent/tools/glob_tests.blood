@@ -1,0 +1,25 @@
+namespace agent
+
+test "glob tool matches files" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/glob_tests/sub")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/glob_tests/a.rs", "x")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/glob_tests/sub/b.rs", "x")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/glob_tests/c.txt", "x")? } catch { _ => () }
+        let r: str = try { tool_glob("{\"pattern\":\"**/*.rs\",\"path\":\"/tmp/glob_tests\"}")? } catch { _ => "" }
+        assert r.contains("a.rs")
+        assert r.contains("b.rs")
+        assert !r.contains("c.txt")
+    }
+}
+
+test "glob tool empty result" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/glob_tests/sub")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/glob_tests/a.rs", "x")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/glob_tests/sub/b.rs", "x")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/glob_tests/c.txt", "x")? } catch { _ => () }
+        let r: str = try { tool_glob("{\"pattern\":\"**/*.py\",\"path\":\"/tmp/glob_tests\"}")? } catch { _ => "" }
+        assert r == ""
+    }
+}

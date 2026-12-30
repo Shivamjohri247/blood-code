@@ -1,0 +1,23 @@
+namespace agent
+
+pub fn tool_glob(input: str) -> str needs { std.sys.Fs } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let pattern: str = try { require_str(c, "pattern")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let root: str = match opt_field(c, "path") {
+        .Some(p) => { let v: str = try { p.as_str()? } catch { _ => "." }; if v == "" { "." } else { v } }
+        .None => "."
+    }
+    let g: walk.Glob = walk.Glob.parse(pattern)
+    let entries: Vec<std.fs_ops.WalkEntry> = try { std.fs_ops.walk_dir(root)? } catch {
+        _ => fail ToolError { detail: "glob: cannot walk '$root'" }
+    }
+    let out_lines: Vec<str> = []
+    for e in entries {
+        if e.is_dir { continue () }
+        let rel: str = e.path.clone()
+        if walk.Glob.matches(g, rel, walk.EntryKind.File) {
+            out_lines.push(rel)
+        }
+    }
+    std.text.join(out_lines, "\n")
+}
