@@ -23,7 +23,7 @@ blood build blood_code.main -o target/blood-code
 ./target/blood-code "your prompt here"
 ```
 
-`blood pkg lock` resolves dependencies, `blood build` compiles the CLI app (`blood_code.main`), and the resulting binary reads a prompt from its argument. Use `--no-tui` for the plain ANSI renderer, which is the permanent fallback path.
+`blood pkg lock` resolves dependencies, `blood build` compiles the CLI app (`blood_code.main`), and the resulting binary reads a prompt from its argument. Output is plain ANSI streaming text (the permanent renderer; there is no TUI yet).
 
 ## Examples
 
@@ -41,7 +41,7 @@ The agent streams its answer to the terminal and exits.
 ./target/blood-code "find where HTTP requests are made and list the files"
 ```
 
-The model emits a tool call (grep/glob/read), blood-code runs it locally, feeds the result back, and returns a final answer. Bash, read, write, edit, glob, grep, ls, webfetch, and the todo/task tools are available.
+The model emits a tool call (grep/glob/read), blood-code runs it locally, feeds the result back, and returns a final answer. Bash, read, write, edit, glob, grep, ls, webfetch, and todo are available.
 
 ### Resume a session
 
@@ -71,8 +71,6 @@ A static compile-time registry: each tool declares a name, a JSON input schema (
 | glob / grep / ls | Native over `Fs` (walk plus read), no `rg` subprocess |
 | webfetch | Net GET plus HTML-to-text |
 | todo | State file in the session directory |
-| task | Spawns a scoped subagent (see below) |
-| mcp__server__tool | Dynamic, from connected MCP servers |
 
 ### Sessions and context
 
@@ -80,21 +78,21 @@ Append-only JSONL per session (`~/.blood-code/sessions/<id>.jsonl`): messages, t
 
 ### Subagents
 
-The `task` tool runs a nested agent loop as a scoped Blood task: its own history, its own tool subset (no recursive `task` by default), result joined back as the tool result. Cancellation propagates via a `CancelToken`. Deterministic task scheduling keeps races reproducible in tests.
+Not yet implemented in v1 (slated for Phase 5): the `task` tool runs a nested agent loop as a scoped Blood task: its own history, its own tool subset (no recursive `task` by default), result joined back as the tool result. Cancellation propagates via a `CancelToken`. Deterministic task scheduling keeps races reproducible in tests.
 
 ### MCP (stdio)
 
-MCP servers are spawned over stdio with newline-delimited JSON-RPC 2.0. Flow: `initialize`, then `tools/list`, exposing each as `mcp__server__tool`; calls proxy through the same tool registry. Server list lives in `~/.blood-code/mcp.json`. Stdio transport only.
+Not yet implemented in v1 (slated for a later phase): MCP servers spawned over stdio with newline-delimited JSON-RPC 2.0; flow `initialize` → `tools/list`, exposed as `mcp__server__tool`. Server list lives in `~/.blood-code/mcp.json`. Stdio transport only.
 
 ### UI
 
-Two stages. Stage 1: plain ANSI streaming output (ships first, permanent `--no-tui` mode). Stage 2: a richer `pkg/tui` interface with streaming markdown, tool panels, an input box, and a session picker. The first app pull request verifies that `blood pkg add tui` builds and renders before any TUI work lands.
+One stage ships in v1: plain ANSI streaming output (the permanent renderer; there is no separate `--no-tui` flag yet). A richer `pkg/tui` interface (streaming markdown, tool panels, input box, session picker) is planned as Stage 2 / a later PR; the first app pull request verifies that `blood pkg add tui` builds and renders before any TUI work lands.
 
 ## Repository
 
 | Directory | Contents |
 |---|---|
-| `agent/` | Library package (no main): loop, events, providers, tools, sessions, subagents, MCP |
+| `agent/` | Library package (no main): loop, events, providers, tools, sessions |
 | `blood-code/` | CLI app package: `blood_code.main` entry, arg parsing, wiring, renderers |
 | `docs/` | Tool-authoring guide (`docs/tools.md`) |
 | `workspace.blood` | Two-member workspace (`agent`, `blood-code`), toolchain pin `0.0.27` |
