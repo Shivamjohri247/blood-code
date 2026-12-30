@@ -9,6 +9,20 @@ test "tool_read reads a file" {
     }
 }
 
+test "tool_read missing file errors with cannot read" {
+    provide { std.sys.MemFs() } {
+        let detail: str = try { tool_read("{\"path\":\"/tmp/file_tests/does_not_exist.txt\"}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("cannot read")
+    }
+}
+
+test "tool_edit missing file errors with cannot read" {
+    provide { std.sys.MemFs() } {
+        let detail: str = try { tool_edit("{\"path\":\"/tmp/file_tests/does_not_exist.txt\",\"old_string\":\"foo\",\"new_string\":\"bar\"}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("cannot read")
+    }
+}
+
 test "tool_write creates parent dirs and writes" {
     provide { std.sys.MemFs() } {
         let r: str = try { tool_write("{\"path\":\"/tmp/file_tests/sub/b.txt\",\"content\":\"bees\"}")? } catch { _ => "" }

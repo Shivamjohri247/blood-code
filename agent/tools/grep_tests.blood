@@ -11,6 +11,13 @@ test "grep tool reports matching lines" {
     }
 }
 
+test "grep tool walk error on missing root" {
+    provide { std.sys.MemFs() } {
+        let detail: str = try { tool_grep("{\"pattern\":\"foo\",\"path\":\"/tmp/grep_nonexistent\"}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("cannot walk")
+    }
+}
+
 test "grep tool refuses bad pattern" {
     provide { std.sys.MemFs() } {
         let detail: str = try { tool_grep("{\"pattern\":\"*+\",\"path\":\"/tmp/grep_tests\"}")? } catch { ToolError { detail } => detail }

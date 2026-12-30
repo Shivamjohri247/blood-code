@@ -13,6 +13,13 @@ test "glob tool matches files" {
     }
 }
 
+test "glob tool walk error on missing root" {
+    provide { std.sys.MemFs() } {
+        let detail: str = try { tool_glob("{\"pattern\":\"*.rs\",\"path\":\"/tmp/glob_nonexistent\"}")? } catch { ToolError { detail } => detail }
+        assert detail.contains("cannot walk")
+    }
+}
+
 test "glob tool empty result" {
     provide { std.sys.MemFs() } {
         try { std.sys.Fs.make_dir_all("/tmp/glob_tests/sub")? } catch { _ => () }

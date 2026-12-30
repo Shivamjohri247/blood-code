@@ -8,3 +8,18 @@ test "group_calls joins partials by id and defaults empty input to {}" {
     assert calls[0].id == "a" && calls[0].name == "bash" && calls[0].input == "{\"cmdok\"}"
     assert calls[1].input == "{}"
 }
+
+test "group_calls empty starts yields empty result" {
+    let starts: Vec<CallStart> = []
+    let pairs: Vec<PartialPair> = [PartialPair { id: "a", text: "x" }]
+    let calls: Vec<ToolCall> = group_calls(starts, pairs)
+    assert calls.len() == 0u64
+}
+
+test "group_calls unmatched partial id is ignored and input defaults to {}" {
+    let starts: Vec<CallStart> = [CallStart { id: "a", name: "bash" }]
+    let pairs: Vec<PartialPair> = [PartialPair { id: "zzz", text: "ignored" }]
+    let calls: Vec<ToolCall> = group_calls(starts, pairs)
+    assert calls.len() == 1u64
+    assert calls[0].id == "a" && calls[0].name == "bash" && calls[0].input == "{}"
+}
