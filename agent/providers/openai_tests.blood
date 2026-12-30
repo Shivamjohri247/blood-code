@@ -80,6 +80,9 @@ test "openai build_request shapes body and stringifies arguments" {
             agent.Msg.ToolResult { call_id: "c1", content: "out", is_error: false },
         ],
         tools: [agent.ToolSpec { name: "bash", description: "run", schema: "{\"type\":\"object\"}" }],
+        session_id: "",
+        session_dir: "",
+        cwd: "",
     }
     let body: str = build_request_openai(req)
     assert std.text.contains(body, "\"model\":\"meta/llama-3.1-70b\"")

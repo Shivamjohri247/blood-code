@@ -92,6 +92,9 @@ test "anthropic build_request escapes and shapes the body" {
         system: "be nice",
         messages: [agent.Msg.User { text: "hi \"there\"" }],
         tools: [agent.ToolSpec { name: "bash", description: "run", schema: "{\"type\":\"object\"}" }],
+        session_id: "",
+        session_dir: "",
+        cwd: "",
     }
     let body: str = build_request_anthropic(req)
     assert std.text.contains(body, "\"model\":\"claude-sonnet-5-6\"")

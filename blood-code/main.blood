@@ -49,12 +49,16 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio } {
                 system: "",
                 messages: [agent.Msg.User { text: prompt }],
                 tools: agent.tool_specs(),
+                session_id: "",
+                session_dir: "",
+                cwd: "",
             }
             provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
                 let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
                     agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
                     agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
                     agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
+                    std.sys.IoError => { std.sys.Stdio.eprintln("session write failed"); return 1u8 }
                 }
                 0u8
             }
@@ -71,12 +75,16 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio } {
                 system: "",
                 messages: [agent.Msg.User { text: prompt }],
                 tools: agent.tool_specs(),
+                session_id: "",
+                session_dir: "",
+                cwd: "",
             }
             provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
                 let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 8u64 }, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true })? } catch {
                     agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
                     agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
                     agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
+                    std.sys.IoError => { std.sys.Stdio.eprintln("session write failed"); return 1u8 }
                 }
                 0u8
             }
