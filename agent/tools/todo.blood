@@ -1,0 +1,58 @@
+namespace agent
+
+@derive(std.Json)
+pub struct TodoItem { pub id: u64, pub content: str, pub done: bool }
+
+@derive(std.Json)
+pub struct TodoList { pub items: Vec<TodoItem> = [] }
+
+pub fn tool_todo(input: str) -> str needs { std.sys.Fs } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let action: str = try { require_str(c, "action")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
+    let path: str = match opt_field(c, "path") {
+        .Some(p) => { let v: str = try { p.as_str()? } catch { _ => "todos.json" }; if v == "" { "todos.json" } else { v } }
+        .None => "todos.json"
+    }
+    let list: TodoList = load_todos(path)
+    if action == "add" {
+        let content: str = match opt_field(c, "content") {
+            .Some(x) => { let v: str = try { x.as_str()? } catch { _ => "" }; v }
+            .None => ""
+        }
+        let id: u64 = list.items.len() + 1u64
+        list.items.push(TodoItem { id: id, content: content.clone(), done: false })
+        save_todos(path, list)
+        "added todo $id: $content"
+    } else if action == "done" {
+        let target: u64 = match opt_field(c, "id") {
+            .Some(x) => { let v: u64 = try { x.as_u64()? } catch { _ => 0u64 }; v }
+            .None => 0u64
+        }
+        let i: u64 = 0u64
+        loop {
+            if i >= list.items.len() { break () }
+            if list.items[i].id == target { list.items[i].done = true }
+            i = i + 1u64
+        }
+        save_todos(path, list)
+        "marked todo $target done"
+    } else if action == "list" {
+        let out: str = std.json.encode<TodoList>(list)
+        clamp_output(out)
+    } else {
+        fail ToolError { detail: "todo: unknown action '$action'" }
+    }
+}
+
+priv fn load_todos(path: str) -> TodoList needs { std.sys.Fs } {
+    let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
+    if !exists { return TodoList { items: [] } }
+    let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+    let tl: TodoList = try { std.json.decode<TodoList>(text)? } catch { _ => TodoList { items: [] } }
+    tl
+}
+
+priv fn save_todos(path: str, list: TodoList) needs { std.sys.Fs } {
+    let encoded: str = std.json.encode<TodoList>(list)
+    try { std.sys.write_text(path, encoded)? } catch { _ => () }
+}

@@ -1,0 +1,21 @@
+namespace agent
+
+test "todo tool add + list round-trips" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/todo_tests")? } catch { _ => () }
+        let a: str = try { tool_todo("{\"action\":\"add\",\"path\":\"/tmp/todo_tests/todos.json\",\"content\":\"buy milk\"}")? } catch { _ => "" }
+        assert a.contains("added todo 1")
+        let l: str = try { tool_todo("{\"action\":\"list\",\"path\":\"/tmp/todo_tests/todos.json\"}")? } catch { _ => "" }
+        assert l.contains("buy milk")
+    }
+}
+
+test "todo tool marks done" {
+    provide { std.sys.MemFs() } {
+        try { std.sys.Fs.make_dir_all("/tmp/todo_tests")? } catch { _ => () }
+        let _a: str = try { tool_todo("{\"action\":\"add\",\"path\":\"/tmp/todo_tests/todos2.json\",\"content\":\"task\"}")? } catch { _ => "" }
+        let _d: str = try { tool_todo("{\"action\":\"done\",\"path\":\"/tmp/todo_tests/todos2.json\",\"id\":1}")? } catch { _ => "" }
+        let l: str = try { tool_todo("{\"action\":\"list\",\"path\":\"/tmp/todo_tests/todos2.json\"}")? } catch { _ => "" }
+        assert l.contains("\"done\":true")
+    }
+}
