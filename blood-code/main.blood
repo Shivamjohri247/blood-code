@@ -9,7 +9,7 @@ pub struct Cli {
     pub base_url: str = ""
 }
 
-pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, cli.Usage } {
+pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio } {
     let cli: Cli = try { cli.try_parse_env_as<Cli>("blood-code", "0.1.0")? } catch { u => { return cli.report(u) } }
 
     let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
