@@ -26,8 +26,13 @@ SECRET_PATTERNS=(
 FOUND=0
 
 for pattern in "${SECRET_PATTERNS[@]}"; do
-    if git grep -E "$pattern" -- ":!docs/**" ":!*.md" ":!LICENSE" ":!.gitignore" ":!.git/hooks/*" ":!package.lock" ":!.github/**" 2>/dev/null | grep -v "Binary file" | grep -v ".git/hooks/commit-msg"; then
-        echo "  ^^^ Potential secret value pattern: $pattern"
+    # Capture matches without printing the matched line content (which could
+    # leak the secret value into CI logs). Report only file:line metadata +
+    # pattern name.
+    matches=$(git grep -nE "$pattern" -- ":!docs/**" ":!*.md" ":!LICENSE" ":!.gitignore" ":!.git/hooks/*" ":!package.lock" ":!.github/**" 2>/dev/null | grep -v "Binary file" | grep -v ".git/hooks/commit-msg" || true)
+    if [ -n "$matches" ]; then
+        echo "  Potential secret value pattern: $pattern"
+        echo "$matches" | cut -d: -f1-2 | sed 's/^/  /'
         FOUND=1
     fi
 done
