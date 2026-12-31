@@ -157,7 +157,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     base_url: resolved.base_url.clone(),
                 }
                 provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
-                    let status = run_tui(req, cfg, mcp_handles, session_mode.clone(), session_git_branch.clone(), session_worktree.clone(), session_name.clone())
+                    let status = run_tui(req, cfg, mcp_handles, session_mode.clone(), session_git_branch.clone(), session_worktree.clone(), session_name.clone(), session_id.clone(), session_dir.clone(), cwd.clone())
                     if status == 0u8 { 0u8 } else { 1u8 }
                 }
             }
@@ -169,7 +169,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     referer: resolved.referer.clone(),
                 }
                 provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
-                    let status = run_tui(req, cfg, mcp_handles, session_mode.clone(), session_git_branch.clone(), session_worktree.clone(), session_name.clone())
+                    let status = run_tui(req, cfg, mcp_handles, session_mode.clone(), session_git_branch.clone(), session_worktree.clone(), session_name.clone(), session_id.clone(), session_dir.clone(), cwd.clone())
                     if status == 0u8 { 0u8 } else { 1u8 }
                 }
             }

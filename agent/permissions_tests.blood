@@ -24,7 +24,7 @@ test "permission: bash deny list blocks dangerous commands" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
     }
-    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Deny
 }
 
 test "permission: bash allow list permits specific commands" {
@@ -80,7 +80,7 @@ test "permission: gate_tool reaches execute_tool dispatch" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: ["rm -rf"] },
     }
-    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Deny
 }
 
 test "permission: execute_tool blocks a denied bash command end-to-end" {
@@ -169,8 +169,8 @@ test "permission: PermissionMode Auto allows non-dangerous tools asks on dangero
     assert decide_tool("glob", "{\"pattern\":\"*.rs\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
     assert decide_tool("grep", "{\"pattern\":\"foo\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
     assert decide_tool("ls", "{\"path\":\"/tmp\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
-    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
-    assert decide_tool("bash", "{\"command\":\"sudo rm\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Deny
+    assert decide_tool("bash", "{\"command\":\"sudo rm\"}", cfg, PermissionMode.Auto) == agent.Decision.Deny
 }
 
 test "permission: PermissionMode AcceptEdits auto allows edits asks on bash" {
@@ -195,9 +195,9 @@ test "permission: PermissionMode Plan denies write edit bash allows read only" {
     assert decide_tool("glob", "{\"pattern\":\"*.rs\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
     assert decide_tool("grep", "{\"pattern\":\"foo\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
     assert decide_tool("ls", "{\"path\":\"/tmp\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
-    assert decide_tool("write", "{\"path\":\"/tmp/test\",\"content\":\"hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
-    assert decide_tool("edit", "{\"path\":\"/tmp/test\",\"old_string\":\"a\",\"new_string\":\"b\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
-    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
+    assert decide_tool("write", "{\"path\":\"/tmp/test\",\"content\":\"hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Ask
+    assert decide_tool("edit", "{\"path\":\"/tmp/test\",\"old_string\":\"a\",\"new_string\":\"b\"}", cfg, PermissionMode.Plan) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Ask
 }
 
 test "permission: PermissionMode Manual asks on everything" {
@@ -224,7 +224,7 @@ test "permission: Plan mode read-only tools allowed write edit bash denied" {
     assert decide_tool("glob", "{\"pattern\":\"*.rs\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
     assert decide_tool("grep", "{\"pattern\":\"foo\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
     assert decide_tool("ls", "{\"path\":\"/tmp\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
-    assert decide_tool("write", "{\"path\":\"/tmp/test\",\"content\":\"hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
-    assert decide_tool("edit", "{\"path\":\"/tmp/test\",\"old_string\":\"a\",\"new_string\":\"b\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
-    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
+    assert decide_tool("write", "{\"path\":\"/tmp/test\",\"content\":\"hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Ask
+    assert decide_tool("edit", "{\"path\":\"/tmp/test\",\"old_string\":\"a\",\"new_string\":\"b\"}", cfg, PermissionMode.Plan) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Ask
 }

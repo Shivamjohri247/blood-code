@@ -27,6 +27,9 @@ test "tui draw renders the input line" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
     }
     let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
     app.draw { mut v => draw_tui(state, mut v) }
@@ -60,6 +63,9 @@ test "on_key_tui quits on q when input empty" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -102,6 +108,9 @@ test "on_key_tui types q when input non-empty" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -145,6 +154,9 @@ test "on_key_tui clears input after slash command" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -188,6 +200,9 @@ test "on_key_tui clears input after model slash command" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -231,6 +246,9 @@ test "on_key_tui quits on Ctrl-D" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -272,6 +290,9 @@ test "tui update accumulates text deltas and flushes on message delta" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -319,6 +340,9 @@ test "tui update accumulates reasoning deltas separately" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -368,6 +392,9 @@ test "tui block-update streaming batches redraws" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -415,6 +442,9 @@ test "tui scrollback detaches follow_tail on up" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -462,6 +492,9 @@ test "tui reasoning_visible toggle on Ctrl+T" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -507,6 +540,9 @@ test "tui update resets reasoning_buf across turns" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -554,6 +590,9 @@ test "on_key_tui cycles permission mode on shift tab" {
             session_git_branch: ""
             session_worktree: ""
             session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()

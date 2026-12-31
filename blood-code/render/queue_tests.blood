@@ -28,6 +28,9 @@ test "tui queues message when agent running" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -71,6 +74,9 @@ test "tui drains queue after agent finishes" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -115,6 +121,9 @@ test "tui clears queue on agent error" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()

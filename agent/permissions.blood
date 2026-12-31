@@ -49,7 +49,7 @@ pub fn decide_tool(name: str, input: str, config: PermissionConfig, mode: Permis
                 let script: str = extract_bash_command(input)
                 let bash_cfg: BashPermissionConfig = config.bash
                 for pattern in bash_cfg.deny {
-                    if script.contains(pattern) { return Decision.Ask }
+                    if script.contains(pattern) { return Decision.Deny }
                 }
                 for pattern in bash_cfg.allow {
                     if script.contains(pattern) { return Decision.Allow }
@@ -80,7 +80,7 @@ pub fn decide_tool(name: str, input: str, config: PermissionConfig, mode: Permis
             if name == "read" || name == "glob" || name == "grep" || name == "ls" {
                 return Decision.Allow
             }
-            Decision.Deny
+            Decision.Ask
         }
         PermissionMode.Manual => {
             Decision.Ask

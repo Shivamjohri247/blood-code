@@ -27,6 +27,9 @@ test "tui permission menu shows on ask" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(60, 20)
         app.draw { mut v => draw_tui(state, mut v) }
@@ -69,6 +72,9 @@ test "tui permission menu selection changes on up down" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -118,6 +124,9 @@ test "tui permission menu enter selects current option" {
         session_git_branch: ""
         session_worktree: ""
         session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()

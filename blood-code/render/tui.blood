@@ -34,10 +34,13 @@ pub struct TuiState {
     pub permission_mode: agent.PermissionMode
     pub tokens: u64
     pub feedback: str
+    pub session_id: str
+    pub session_dir: str
     pub session_mode: str
     pub session_git_branch: str
     pub session_worktree: str
     pub session_name: str
+    pub cwd: str
 }
 
 pub struct Message {
@@ -49,7 +52,7 @@ pub struct Message {
 @derive(std.Copy)
 pub enum Role { User, Assistant, System }
 
-pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: Vec<agent.McpToolHandle>, move session_mode: str, move session_git_branch: str, move session_worktree: str, move session_name: str) -> u8 needs { agent.Provider, std.tasks.Tasks, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.Env } {
+pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: Vec<agent.McpToolHandle>, move session_mode: str, move session_git_branch: str, move session_worktree: str, move session_name: str, move session_id: str, move session_dir: str, move cwd: str) -> u8 needs { agent.Provider, std.tasks.Tasks, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.Env } {
     let caps = terminal.caps_from_env()
     let model_name = req.model.clone()
     let ui_cfg = tui.RunConfig { title: "blood-code" }
@@ -88,6 +91,9 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         session_git_branch: session_git_branch
         session_worktree: session_worktree
         session_name: session_name
+        session_id: session_id
+        session_dir: session_dir
+        cwd: cwd
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -245,7 +251,7 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
 
         v.divider(tui.DividerOptions { foreground: border_fg, axis: .Horizontal })
 
-        let mode_badge = permission_mode_to_str(s.permission_mode)
+        let mode_badge = mode_str(s.permission_mode)
         let session_info = ""
         if s.session_name != "" {
             std.text.push(mut session_info, "Session: ")
@@ -451,7 +457,7 @@ fn handle_regular_input(mut s: TuiState, text: str, agent_cmd: std.sync.Channel<
     }
 }
 
-fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>, tui_inbox: std.sync.Channel<TuiMsg>) -> tui.Action needs { std.sys.Fs } {
+fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>, tui_inbox: std.sync.Channel<TuiMsg>) -> tui.Action needs { std.sys.Fs, std.sys.Clock } {
     if ev is .Key { code, mods, kind, .. } {
         if kind == terminal.KEY_RELEASE { return .None }
 
@@ -506,7 +512,7 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
         }
         if (mods & terminal.MOD_SHIFT) != 0 && code == terminal.KEY_TAB {
             s.permission_mode = cycle_permission_mode(s.permission_mode)
-            persist_session_mode(s.permission_mode)
+            persist_session_mode(s.session_id.clone(), s.session_dir.clone(), s.model_name.clone(), s.cwd.clone(), s.permission_mode, s.session_git_branch.clone(), s.session_worktree.clone(), s.session_name.clone())
             return .Redraw
         }
         let ke = tui.KeyEvent { code, mods, kind }
@@ -612,7 +618,7 @@ fn cycle_permission_mode(mode: agent.PermissionMode) -> agent.PermissionMode {
     }
 }
 
-fn permission_mode_to_str(mode: agent.PermissionMode) -> str {
+fn mode_str(mode: agent.PermissionMode) -> str {
     match mode {
         agent.PermissionMode.Auto => "auto",
         agent.PermissionMode.AcceptEdits => "acceptedits",
@@ -621,9 +627,6 @@ fn permission_mode_to_str(mode: agent.PermissionMode) -> str {
     }
 }
 
-fn persist_session_mode(mode: agent.PermissionMode) needs { std.sys.Fs } {
-    let perm_path = "~/.blood-code/permissions.json"
-    let cfg: agent.PermissionConfig = agent.load_permissions(perm_path)
-    let json: str = std.json.encode(cfg)
-    try { std.sys.write_text(perm_path, json)? } catch { _ => () }
+fn persist_session_mode(move session_id: str, move session_dir: str, move model: str, move cwd: str, mode: agent.PermissionMode, move git_branch: str, move worktree: str, move name: str) needs { std.sys.Fs, std.sys.Clock } {
+    try { agent.append_meta(session_dir, session_id, model, cwd, mode_str(mode), git_branch, worktree, name)? } catch { _ => () }
 }
