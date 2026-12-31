@@ -62,12 +62,6 @@ test "render_diff_line red for minus" {
     assert std.text.contains(r, "- removed line")
 }
 
-test "no_style produces no ANSI" {
-    let r: str = render_markdown_with("# hello", no_style())
-    assert !std.text.contains(r, "\u{1b}[")
-    assert std.text.contains(r, "hello")
-}
-
 test "render_markdown code fence highlights" {
     let input: str = "```rust\nfn main() {}\n```"
     let r: str = render_markdown(input)

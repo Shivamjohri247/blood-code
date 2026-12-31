@@ -52,33 +52,6 @@ pub fn default_style() -> FormatStyle {
     }
 }
 
-pub fn no_style() -> FormatStyle {
-    FormatStyle {
-        reset: ""
-        bold: ""
-        dim: ""
-        italic: ""
-        underline: ""
-        red: ""
-        green: ""
-        yellow: ""
-        blue: ""
-        magenta: ""
-        cyan: ""
-        white: ""
-        bright_black: ""
-        bright_red: ""
-        bright_green: ""
-        bright_yellow: ""
-        bright_blue: ""
-        bright_magenta: ""
-        bright_cyan: ""
-        bright_white: ""
-        bg_red: ""
-        bg_green: ""
-    }
-}
-
 pub fn render_markdown(input: str) -> str {
     render_markdown_with(input, default_style())
 }
