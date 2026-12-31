@@ -97,6 +97,38 @@ test "anthropic tool_use stream groups into a tool call" {
     assert calls[0].input == "{\"command\":\"ls\"}"
 }
 
+test "anthropic build_request includes thinking budget when effort is set" {
+    let req: agent.TurnRequest = agent.TurnRequest {
+        model: "claude-sonnet-5-6",
+        system: "",
+        messages: [agent.Msg.User { text: "hi" }],
+        tools: [],
+        session_id: "",
+        session_dir: "",
+        cwd: "",
+        permission_mode: "auto",
+        effort: "high",
+    }
+    let body: str = build_request_anthropic(req)
+    assert std.text.contains(body, "\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":32768}")
+}
+
+test "anthropic build_request omits thinking when effort is empty" {
+    let req: agent.TurnRequest = agent.TurnRequest {
+        model: "claude-sonnet-5-6",
+        system: "",
+        messages: [agent.Msg.User { text: "hi" }],
+        tools: [],
+        session_id: "",
+        session_dir: "",
+        cwd: "",
+        permission_mode: "auto",
+        effort: "",
+    }
+    let body: str = build_request_anthropic(req)
+    assert !std.text.contains(body, "thinking")
+}
+
 test "anthropic build_request escapes and shapes the body" {
     let req: agent.TurnRequest = agent.TurnRequest {
         model: "claude-sonnet-5-6",
@@ -107,6 +139,7 @@ test "anthropic build_request escapes and shapes the body" {
         session_dir: "",
         cwd: "",
         permission_mode: "auto",
+        effort: "",
     }
     let body: str = build_request_anthropic(req)
     assert std.text.contains(body, "\"model\":\"claude-sonnet-5-6\"")

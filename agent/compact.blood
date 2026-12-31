@@ -63,7 +63,7 @@ pub fn maybe_compress(move history: Vec<Msg>) -> Vec<Msg> needs { Provider } fai
         j = j + 1u64
     }
     let sb: str = summary_prompt(older)
-    let turn_req: TurnRequest = TurnRequest { model: "summary", system: "", messages: [Msg.User { text: sb }], tools: [], session_id: "", session_dir: "", cwd: "", permission_mode: "auto" }
+    let turn_req: TurnRequest = TurnRequest { model: "summary", system: "", messages: [Msg.User { text: sb }], tools: [], session_id: "", session_dir: "", cwd: "", permission_mode: "auto", effort: "" }
     let result: TurnResult = Provider.stream(turn_req, |_| true)?
     let summary: Msg = Msg.User { text: result.text }
     let out: Vec<Msg> = []

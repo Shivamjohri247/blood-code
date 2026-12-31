@@ -21,7 +21,10 @@ test "tui permission menu shows on ask" {
             scroll_offset: 0i64
             follow_tail: true
             permission_mode: agent.PermissionMode.Auto
-            tokens: 0u64
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
             feedback: ""
         session_mode: ""
         session_git_branch: ""
@@ -66,7 +69,10 @@ test "tui permission menu selection changes on up down" {
             scroll_offset: 0i64
             follow_tail: true
             permission_mode: agent.PermissionMode.Auto
-            tokens: 0u64
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
             feedback: ""
         session_mode: ""
         session_git_branch: ""
@@ -118,7 +124,10 @@ test "tui permission menu enter selects current option" {
             scroll_offset: 0i64
             follow_tail: true
             permission_mode: agent.PermissionMode.Auto
-            tokens: 0u64
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
             feedback: ""
         session_mode: ""
         session_git_branch: ""

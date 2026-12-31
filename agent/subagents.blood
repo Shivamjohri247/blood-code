@@ -10,6 +10,7 @@ priv fn run_subagent_job(prompt: str, model: str, system: str, on_event: |LlmEve
         session_dir: "",
         cwd: "",
         permission_mode: "auto",
+        effort: "",
     }
     let inner_cfg: LoopConfig = LoopConfig { max_turns: 6u64 }
     let empty_handles: Vec<McpToolHandle> = []

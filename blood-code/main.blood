@@ -10,6 +10,8 @@ pub struct Cli {
     pub resume: str = ""
     pub continue_opt: bool = false
     pub no_tui: bool = false
+    @cli.Command(short: "e", help: "reasoning effort (low, medium, high)")
+    pub effort: str = ""
 }
 
 priv fn session_to_msgs(lines: Vec<agent.SessionLine>) -> Vec<agent.Msg> {
@@ -23,7 +25,7 @@ priv fn session_to_msgs(lines: Vec<agent.SessionLine>) -> Vec<agent.Msg> {
     out
 }
 
-pub fn build_turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>, move permission_mode: str) -> agent.TurnRequest needs { std.sys.Fs } {
+pub fn build_turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>, move permission_mode: str, move effort: str) -> agent.TurnRequest needs { std.sys.Fs } {
     let system_context: str = agent.load_project_context(cwd)
     let system: str = if system_context == "" { agent.default_system_prompt() } else { system_context }
     agent.TurnRequest {
@@ -35,11 +37,12 @@ pub fn build_turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session
         session_dir: session_dir.clone(),
         cwd: cwd.clone(),
         permission_mode: permission_mode,
+        effort: effort,
     }
 }
 
-pub fn turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>, move permission_mode: str) -> agent.TurnRequest needs { std.sys.Fs } {
-    build_turn_request(cwd, history, model, session_id, session_dir, mcp_handles, move permission_mode)
+pub fn turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>, move permission_mode: str, move effort: str) -> agent.TurnRequest needs { std.sys.Fs } {
+    build_turn_request(cwd, history, model, session_id, session_dir, mcp_handles, move permission_mode, move effort)
 }
 
 pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock, std.sys.Process } {
@@ -110,7 +113,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
         [agent.Msg.User { text: prompt.clone() }]
     }
 
-    let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir, mcp_handles, session_mode.clone())
+    let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir, mcp_handles, session_mode.clone(), cli.effort.clone())
     let cfg: agent.LoopConfig = agent.LoopConfig { max_turns: 8u64 }
 
     if cli.no_tui {

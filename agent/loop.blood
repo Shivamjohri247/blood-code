@@ -20,7 +20,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
             ProviderError.Transport { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "compress failed" } }
             ProviderError.BadStatus { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "compress failed" } }
         }
-        let turn_req: TurnRequest = TurnRequest { model: model.clone(), system: system.clone(), messages: compressed.clone(), tools: tools.clone(), session_id: req.session_id.clone(), session_dir: req.session_dir.clone(), cwd: req.cwd.clone(), permission_mode: req.permission_mode.clone() }
+        let turn_req: TurnRequest = TurnRequest { model: model.clone(), system: system.clone(), messages: compressed.clone(), tools: tools.clone(), session_id: req.session_id.clone(), session_dir: req.session_dir.clone(), cwd: req.cwd.clone(), permission_mode: req.permission_mode.clone(), effort: req.effort.clone() }
         let result: TurnResult = try {
             Provider.stream(turn_req, on_event)?
         } catch {

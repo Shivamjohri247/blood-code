@@ -121,6 +121,20 @@ pub fn build_request_anthropic(req: agent.TurnRequest) -> str {
     out.push_str("{\"model\":")
     std.json.push_str(mut out, req.model)
     out.push_str(",\"max_tokens\":8192,\"stream\":true")
+    if req.effort != "" {
+        out.push_str(",\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":")
+        let budget: u64 = match req.effort {
+            "low" => 1024u64,
+            "medium" => 8192u64,
+            "high" => 32768u64,
+            _ => 8192u64,
+        }
+        let sb: std.text.Builder = std.text.Builder.new()
+        std.text.Builder.push_u64(mut sb, budget)
+        let budget_str: str = std.text.Builder.finish(move sb)
+        out.push_str(budget_str)
+        out.push_str("}")
+    }
     if req.system != "" {
         out.push_str(",\"system\":")
         std.json.push_str(mut out, req.system)

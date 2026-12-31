@@ -83,7 +83,12 @@ pub fn build_request_openai(req: agent.TurnRequest) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
     out.push_str("{\"model\":")
     std.json.push_str(mut out, req.model)
-    out.push_str(",\"stream\":true,\"messages\":[")
+    out.push_str(",\"stream\":true")
+    if req.effort != "" {
+        out.push_str(",\"reasoning_effort\":")
+        std.json.push_str(mut out, req.effort)
+    }
+    out.push_str(",\"messages\":[")
     let first: bool = true
     if req.system != "" {
         out.push_str("{\"role\":\"system\",\"content\":")

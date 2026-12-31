@@ -32,7 +32,10 @@ pub struct TuiState {
     pub scroll_offset: i64
     pub follow_tail: bool
     pub permission_mode: agent.PermissionMode
-    pub tokens: u64
+    pub input_tokens: u64
+    pub output_tokens: u64
+    pub reasoning_tokens: u64
+    pub cost_estimate: f64
     pub feedback: str
     pub session_id: str
     pub session_dir: str
@@ -85,7 +88,10 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         scroll_offset: 0i64
         follow_tail: true
         permission_mode: parse_permission_mode(session_mode)
-        tokens: 0u64
+        input_tokens: 0u64
+        output_tokens: 0u64
+        reasoning_tokens: 0u64
+        cost_estimate: 0.0f64
         feedback: ""
         session_mode: session_mode
         session_git_branch: session_git_branch
@@ -112,6 +118,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                             session_dir: req.session_dir.clone()
                             cwd: req.cwd.clone()
                             permission_mode: req.permission_mode.clone()
+                            effort: req.effort.clone()
                         }
                         let loop_cfg_clone = loop_cfg
                         let mcp_handles_clone = mcp_handles.clone()
@@ -269,7 +276,7 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
         let tokens_str = ""
         std.text.push(mut tokens_str, "Tokens: ")
         let sb: std.text.Builder = std.text.Builder.new()
-        std.text.Builder.push_u64(mut sb, s.tokens)
+        std.text.Builder.push_u64(mut sb, s.input_tokens + s.output_tokens + s.reasoning_tokens)
         let tokens_num: str = std.text.Builder.finish(move sb)
         std.text.push(mut tokens_str, tokens_num)
         let feedback = s.feedback
@@ -357,7 +364,9 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                     .Redraw
                 }
                 agent.LlmEvent.Usage { input, output } => {
-                    s.tokens = s.tokens + input + output
+                    s.input_tokens = s.input_tokens + input
+                    s.output_tokens = s.output_tokens + output
+                    s.cost_estimate = estimate_cost(s.model_name, s.input_tokens, s.output_tokens, s.reasoning_tokens)
                     .Redraw
                 }
                 _ => { .None }
@@ -577,17 +586,68 @@ fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync
                 }
                 s.messages.push(Message { role: .System, content: msg, is_streaming: false })
             } else {
-                s.messages.push(Message { role: .System, content: "Usage: /model <name> [effort]", is_streaming: false })
+                let is_claude: bool = s.model_name.starts_with("claude")
+                let models: Vec<str> = if is_claude { agent.available_models(agent.ProviderKind.Anthropic) } else { agent.available_models(agent.ProviderKind.OpenAi) }
+                let sb: std.text.Builder = std.text.Builder.new()
+                std.text.Builder.push_str(mut sb, "Available models (current: ")
+                std.text.Builder.push_str(mut sb, s.model_name)
+                std.text.Builder.push_str(mut sb, "):")
+                let i: u64 = 0u64
+                while i < models.len() {
+                    std.text.Builder.push_str(mut sb, "\n  ")
+                    std.text.Builder.push_str(mut sb, models[i])
+                    if models[i] == s.model_name { std.text.Builder.push_str(mut sb, " *") }
+                    i = i + 1u64
+                }
+                std.text.Builder.push_str(mut sb, "\nUsage: /model <name> [effort]")
+                let models_str: str = std.text.Builder.finish(move sb)
+                s.messages.push(Message { role: .System, content: models_str, is_streaming: false })
             }
         }
         SlashAction.Quit => {
             let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Stop)
         }
         SlashAction.Cost => {
-            s.messages.push(Message { role: .System, content: "Cost tracking not yet implemented", is_streaming: false })
+            let sb: std.text.Builder = std.text.Builder.new()
+            std.text.Builder.push_str(mut sb, "Cost: $")
+            let micro: u64 = (s.cost_estimate * 1000000.0f64).to_u64()
+            std.text.Builder.push_u64(mut sb, micro / 1000000u64)
+            std.text.Builder.push_str(mut sb, ".")
+            let frac: u64 = micro % 1000000u64
+            let fd: std.text.Builder = std.text.Builder.new()
+            std.text.Builder.push_u64(mut fd, frac)
+            let frac_str: str = std.text.Builder.finish(move fd)
+            let plen: u64 = frac_str.len()
+            let prefix: str = ""
+            let pi: u64 = 6u64
+            while pi > plen {
+                std.text.push(mut prefix, "0")
+                pi = pi - 1u64
+            }
+            std.text.Builder.push_str(mut sb, prefix)
+            std.text.Builder.push_str(mut sb, frac_str)
+            std.text.Builder.push_str(mut sb, " (input: ")
+            std.text.Builder.push_u64(mut sb, s.input_tokens)
+            std.text.Builder.push_str(mut sb, ", output: ")
+            std.text.Builder.push_u64(mut sb, s.output_tokens)
+            std.text.Builder.push_str(mut sb, ", reasoning: ")
+            std.text.Builder.push_u64(mut sb, s.reasoning_tokens)
+            std.text.Builder.push_str(mut sb, ")")
+            let cost_str: str = std.text.Builder.finish(move sb)
+            s.messages.push(Message { role: .System, content: cost_str, is_streaming: false })
         }
         SlashAction.Usage => {
-            s.messages.push(Message { role: .System, content: "Usage tracking not yet implemented", is_streaming: false })
+            let sb: std.text.Builder = std.text.Builder.new()
+            std.text.Builder.push_str(mut sb, "Usage: input tokens ")
+            std.text.Builder.push_u64(mut sb, s.input_tokens)
+            std.text.Builder.push_str(mut sb, ", output tokens ")
+            std.text.Builder.push_u64(mut sb, s.output_tokens)
+            std.text.Builder.push_str(mut sb, ", reasoning tokens ")
+            std.text.Builder.push_u64(mut sb, s.reasoning_tokens)
+            std.text.Builder.push_str(mut sb, ", total tokens ")
+            std.text.Builder.push_u64(mut sb, s.input_tokens + s.output_tokens + s.reasoning_tokens)
+            let usage_str: str = std.text.Builder.finish(move sb)
+            s.messages.push(Message { role: .System, content: usage_str, is_streaming: false })
         }
         SlashAction.Unknown { name } => {
             let name_owned = name.clone()
@@ -597,6 +657,21 @@ fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync
             s.messages.push(Message { role: .System, content: msg, is_streaming: false })
         }
     }
+}
+
+fn estimate_cost(model: str, input_tokens: u64, output_tokens: u64, reasoning_tokens: u64) -> f64 {
+    let rate: (f64, f64) = match model {
+        "claude-opus-4-8" => (15.0f64, 75.0f64),
+        "claude-sonnet-5-6" => (3.0f64, 15.0f64),
+        "gpt-4o" => (2.5f64, 10.0f64),
+        "gpt-4o-mini" => (0.15f64, 0.6f64),
+        _ => (1.0f64, 2.0f64),
+    }
+    let input_rate = rate.0 / 1000000.0f64
+    let output_rate = rate.1 / 1000000.0f64
+    let input_cost = input_tokens.to_f64() * input_rate
+    let output_cost = (output_tokens + reasoning_tokens).to_f64() * output_rate
+    input_cost + output_cost
 }
 
 fn parse_permission_mode(mode: str) -> agent.PermissionMode {

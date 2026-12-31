@@ -253,3 +253,291 @@ test "slash dispatch unknown" {
     }
     assert(passed)
 }
+
+test "slash dispatch cost returns Cost action" {
+    let cmd: SlashCommand = SlashCommand { name: "cost", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Cost => { passed = true }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "slash dispatch usage returns Usage action" {
+    let cmd: SlashCommand = SlashCommand { name: "usage", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Usage => { passed = true }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "cost slash shows accumulated cost and tokens" {
+    provide { std.sys.MemFs() } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "claude-sonnet-5-6"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 1000u64
+            output_tokens: 500u64
+            reasoning_tokens: 200u64
+            cost_estimate: 0.0045f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+        }
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        handle_slash_action(mut state, SlashAction.Cost, agent_cmd_ch)
+        std.sync.Channel.release(agent_cmd_ch)
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { content, .. } => assert std.text.contains(content, "Cost: $") || std.text.contains(content, "input: 1000")
+        }
+    }
+}
+
+test "usage slash shows accumulated tokens" {
+    provide { std.sys.MemFs() } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "claude-sonnet-5-6"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 1000u64
+            output_tokens: 500u64
+            reasoning_tokens: 200u64
+            cost_estimate: 0.0045f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+        }
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        handle_slash_action(mut state, SlashAction.Usage, agent_cmd_ch)
+        std.sync.Channel.release(agent_cmd_ch)
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { content, .. } => assert std.text.contains(content, "Usage:") && std.text.contains(content, "1000") && std.text.contains(content, "500") && std.text.contains(content, "200")
+        }
+    }
+}
+
+test "model slash without args shows available models for current provider" {
+    provide { std.sys.MemFs() } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "claude-sonnet-5-6"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+        }
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        handle_slash_action(mut state, SlashAction.Model { name: "", effort: "" }, agent_cmd_ch)
+        std.sync.Channel.release(agent_cmd_ch)
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { content, .. } => assert std.text.contains(content, "Available models") && std.text.contains(content, "claude-sonnet-5-6") && std.text.contains(content, "claude-opus-4-8")
+        }
+    }
+}
+
+test "model slash without args shows openai models for openai model" {
+    provide { std.sys.MemFs() } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "gpt-4o"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+        }
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        handle_slash_action(mut state, SlashAction.Model { name: "", effort: "" }, agent_cmd_ch)
+        std.sync.Channel.release(agent_cmd_ch)
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { content, .. } => assert std.text.contains(content, "Available models") && std.text.contains(content, "gpt-4o") && std.text.contains(content, "gpt-4o-mini")
+        }
+    }
+}
+
+test "model slash with name changes model_name field" {
+    provide { std.sys.MemFs() } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "claude-sonnet-5-6"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+        }
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        handle_slash_action(mut state, SlashAction.Model { name: "gpt-4o-mini", effort: "" }, agent_cmd_ch)
+        std.sync.Channel.release(agent_cmd_ch)
+        assert state.model_name == "gpt-4o-mini"
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { content, .. } => assert std.text.contains(content, "Model set to: gpt-4o-mini")
+        }
+    }
+}
+
+test "model slash with effort includes effort in message" {
+    provide { std.sys.MemFs() } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "claude-sonnet-5-6"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+        }
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        handle_slash_action(mut state, SlashAction.Model { name: "gpt-4o", effort: "high" }, agent_cmd_ch)
+        std.sync.Channel.release(agent_cmd_ch)
+        assert state.model_name == "gpt-4o"
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { content, .. } => assert std.text.contains(content, "Model set to: gpt-4o (effort: high)")
+        }
+    }
+}

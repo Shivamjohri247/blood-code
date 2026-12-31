@@ -125,10 +125,43 @@ test "openai build_request shapes body and stringifies arguments" {
         session_dir: "",
         cwd: "",
         permission_mode: "auto",
+        effort: "",
     }
     let body: str = build_request_openai(req)
     assert std.text.contains(body, "\"model\":\"meta/llama-3.1-70b\"")
     assert std.text.contains(body, "\"role\":\"tool\",\"tool_call_id\":\"c1\"")
     assert std.text.contains(body, "\"arguments\":\"{\\\"a\\\":1}\"")
     assert std.text.contains(body, "\"parameters\":{\"type\":\"object\"}")
+}
+
+test "openai build_request includes reasoning_effort when effort is set" {
+    let req: agent.TurnRequest = agent.TurnRequest {
+        model: "gpt-4o",
+        system: "",
+        messages: [agent.Msg.User { text: "hi" }],
+        tools: [],
+        session_id: "",
+        session_dir: "",
+        cwd: "",
+        permission_mode: "auto",
+        effort: "high",
+    }
+    let body: str = build_request_openai(req)
+    assert std.text.contains(body, "\"reasoning_effort\":\"high\"")
+}
+
+test "openai build_request omits reasoning_effort when effort is empty" {
+    let req: agent.TurnRequest = agent.TurnRequest {
+        model: "gpt-4o",
+        system: "",
+        messages: [agent.Msg.User { text: "hi" }],
+        tools: [],
+        session_id: "",
+        session_dir: "",
+        cwd: "",
+        permission_mode: "auto",
+        effort: "",
+    }
+    let body: str = build_request_openai(req)
+    assert !std.text.contains(body, "reasoning_effort")
 }

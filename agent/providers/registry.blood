@@ -20,6 +20,24 @@ pub fn load_config(path: str) -> ConfigFile needs { std.sys.Fs } {
     config
 }
 
+pub fn available_models(provider: ProviderKind) -> Vec<str> {
+    match provider {
+        ProviderKind.Anthropic => [
+            "claude-opus-4-8",
+            "claude-sonnet-5-6",
+            "claude-3-5-haiku",
+        ],
+        ProviderKind.OpenAi => [
+            "gpt-4o",
+            "gpt-4o-mini",
+            "gpt-4-turbo",
+            "meta/llama-3.1-70b",
+            "meta/llama-3.1-8b",
+            "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+        ],
+    }
+}
+
 pub fn resolve(provider_flag: str, model_flag: str, base_flag: str, config: ConfigFile, keys: EnvKeys) -> ProviderConfig fails { ResolveError } {
     let provider: str = provider_flag
     if provider == "" { provider = config.provider }

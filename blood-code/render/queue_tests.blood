@@ -22,7 +22,10 @@ test "tui queues message when agent running" {
             scroll_offset: 0i64
             follow_tail: true
             permission_mode: agent.PermissionMode.Auto
-            tokens: 0u64
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
             feedback: ""
         session_mode: ""
         session_git_branch: ""
@@ -68,7 +71,10 @@ test "tui drains queue after agent finishes" {
             scroll_offset: 0i64
             follow_tail: true
             permission_mode: agent.PermissionMode.Auto
-            tokens: 0u64
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
             feedback: ""
         session_mode: ""
         session_git_branch: ""
@@ -115,7 +121,10 @@ test "tui clears queue on agent error" {
             scroll_offset: 0i64
             follow_tail: true
             permission_mode: agent.PermissionMode.Auto
-            tokens: 0u64
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
             feedback: ""
         session_mode: ""
         session_git_branch: ""

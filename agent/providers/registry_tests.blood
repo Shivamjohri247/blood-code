@@ -30,3 +30,22 @@ test "resolve fails when openai has no base or no model" {
     let _cfg2: ProviderConfig = try { resolve("openai", "", "", ConfigFile { base_url: "https://x/v1" }, EnvKeys { anthropic: "", openrouter: "", napi: "", openai: "k" })? } catch { _ => { f2 = true; ProviderConfig { kind: ProviderKind.OpenAi, model: "", base_url: "", api_key: "", referer: "" } } }
     assert f2
 }
+
+test "available_models returns anthropic models" {
+    let models: Vec<str> = available_models(ProviderKind.Anthropic)
+    assert models.len() == 3u64
+    assert models[0] == "claude-opus-4-8"
+    assert models[1] == "claude-sonnet-5-6"
+    assert models[2] == "claude-3-5-haiku"
+}
+
+test "available_models returns openai models" {
+    let models: Vec<str> = available_models(ProviderKind.OpenAi)
+    assert models.len() == 6u64
+    assert models[0] == "gpt-4o"
+    assert models[1] == "gpt-4o-mini"
+    assert models[2] == "gpt-4-turbo"
+    assert models[3] == "meta/llama-3.1-70b"
+    assert models[4] == "meta/llama-3.1-8b"
+    assert models[5] == "qwen4-35b-a3b-gsq-rco-iq3_xxs"
+}

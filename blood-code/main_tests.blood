@@ -20,6 +20,7 @@ test "main loads project context into TurnRequest.system when AGENTS.md exists" 
             session_id: "test-session",
             session_dir: "/tmp/sessions/test-session",
             cwd: cwd, permission_mode: "auto",
+            effort: "",
         }
         assert req.system == system_context
     }
@@ -39,6 +40,7 @@ test "build_turn_request puts project context into TurnRequest.system" {
             "/tmp/sessions/test-session",
             empty_handles,
         "auto",
+            "",
         )
         assert req.system.contains("# Project Agents")
         assert req.system.contains("Be concise.")
@@ -60,6 +62,7 @@ test "build_turn_request uses default persona when no project context exists" {
             "/tmp/sessions/test-session",
             empty_handles,
         "auto",
+            "",
         )
         assert req.system != ""
         assert req.system.contains("blood-code")
@@ -80,6 +83,7 @@ test "turn_request wires project context into TurnRequest.system at call site" {
             "/tmp/sessions/test-session",
             empty_handles,
         "auto",
+            "",
         )
         assert req.system.contains("# Wiring Test")
         assert req.system.contains("Context loaded.")
@@ -99,6 +103,7 @@ test "turn_request uses default persona when no project context exists" {
             "/tmp/sessions/test-session",
             empty_handles,
         "auto",
+            "",
         )
         assert req.system != ""
         assert req.system.contains("blood-code")
@@ -123,6 +128,7 @@ test "main leaves TurnRequest.system empty when no project context exists" {
             session_id: "test-session",
             session_dir: "/tmp/sessions/test-session",
             cwd: cwd, permission_mode: "auto",
+            effort: "",
         }
         assert req.system == ""
     }
@@ -139,7 +145,7 @@ test "Cli defaults are all empty" {
 }
 
 test "Cli carries prompt short flag" {
-    let c: Cli = Cli { prompt: "run it", model: "", provider: "", base_url: "", resume: "", continue_opt: false }
+    let c: Cli = Cli { prompt: "run it", model: "", provider: "", base_url: "", resume: "", continue_opt: false, effort: "" }
     assert c.prompt == "run it"
 }
 
@@ -377,7 +383,10 @@ test "mutation proof: resume meta wiring required for tui state" {
             scroll_offset: 0i64
             follow_tail: true
             permission_mode: agent.PermissionMode.Auto
-            tokens: 0u64
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
             feedback: ""
             session_mode: session_mode
             session_git_branch: session_git_branch
