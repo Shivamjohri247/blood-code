@@ -49,3 +49,11 @@ jobs:
 
       - name: Build
         run: blood build blood_code.main -o target/blood-code
+
+      - name: Build perf harnesses
+        run: |
+          blood build perf.main -o target/perf
+          blood build perf_light.main -o target/perf_light
+
+      - name: Perf regression gate
+        run: python3 -I perf/measure.py
