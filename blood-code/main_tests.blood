@@ -69,13 +69,13 @@ test "build_turn_request uses default persona when no project context exists" {
     }
 }
 
-test "turn_request wires project context into TurnRequest.system at call site" {
+test "build_turn_request wires project context into TurnRequest.system at call site" {
     provide { std.sys.MemFs() } {
         std.sys.Fs.make_dir_all("/tmp/proj_wiring")?
         std.sys.write_text("/tmp/proj_wiring/AGENTS.md", "# Wiring Test\n\nContext loaded.")?
 
         let empty_handles: Vec<agent.McpToolHandle> = []
-        let req: agent.TurnRequest = turn_request(
+        let req: agent.TurnRequest = build_turn_request(
             "/tmp/proj_wiring",
             [agent.Msg.User { text: "hello" }],
             "test-model",
@@ -90,12 +90,12 @@ test "turn_request wires project context into TurnRequest.system at call site" {
     }
 }
 
-test "turn_request uses default persona when no project context exists" {
+test "build_turn_request default persona without project context" {
     provide { std.sys.MemFs() } {
         std.sys.Fs.make_dir_all("/tmp/empty_wiring")?
 
         let empty_handles: Vec<agent.McpToolHandle> = []
-        let req: agent.TurnRequest = turn_request(
+        let req: agent.TurnRequest = build_turn_request(
             "/tmp/empty_wiring",
             [agent.Msg.User { text: "hello" }],
             "test-model",
