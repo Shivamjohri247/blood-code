@@ -52,9 +52,16 @@ test "summary_template contains all sections" {
     assert t.contains("Important Context:")
 }
 
-test "compress_prompt and build_summary_prompt alias summary_prompt" {
+test "summary_prompt builds structured template" {
     let h: Vec<Msg> = [Msg.User { text: "x" }]
-    assert compress_prompt(h) == summary_prompt(h)
-    assert build_summary_prompt(h) == summary_prompt(h)
-    assert compact_prompt(h) == summary_prompt(h)
+    let p: str = summary_prompt(h)
+    assert p.contains("Objective:")
+    assert p.contains("Requirements:")
+    assert p.contains("Decisions:")
+    assert p.contains("Work State:")
+    assert p.contains("Next Move:")
+    assert p.contains("Relevant Files:")
+    assert p.contains("Important Context:")
+    assert p.contains("user: x")
+    assert p.contains("End of conversation history.")
 }

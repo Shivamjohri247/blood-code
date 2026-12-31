@@ -36,9 +36,6 @@ pub fn summary_prompt(older: Vec<Msg>) -> str {
     sb
 }
 
-pub fn compress_prompt(older: Vec<Msg>) -> str { summary_prompt(older) }
-pub fn build_summary_prompt(older: Vec<Msg>) -> str { summary_prompt(older) }
-pub fn compact_prompt(older: Vec<Msg>) -> str { summary_prompt(older) }
 pub fn summary_template() -> str {
     "Objective: what the user is trying to accomplish in this session.\nRequirements: constraints and requirements the user has stated.\nDecisions: technical and design decisions made so far.\nWork State: what has been completed, what is in progress, what is blocked.\nNext Move: the single most important next step.\nRelevant Files: file paths referenced and their roles.\nImportant Context: anything else needed to continue without re-reading history.\n"
 }
