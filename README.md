@@ -23,7 +23,7 @@ blood build blood_code.main -o target/blood-code
 ./target/blood-code "your prompt here"
 ```
 
-`blood pkg lock` resolves dependencies, `blood build` compiles the CLI app (`blood_code.main`), and the resulting binary reads a prompt from its argument. Output is plain ANSI streaming text (the permanent renderer; there is no TUI yet).
+`blood pkg lock` resolves dependencies, `blood build` compiles the CLI app (`blood_code.main`), and the resulting binary reads a prompt from its argument. Output is plain ANSI streaming text (the permanent `--no-tui` renderer). A TUI with streaming markdown, tool panels, input box, session picker, and permission menu is also available.
 
 ## Examples
 
@@ -86,7 +86,7 @@ Not yet implemented in v1 (slated for a later phase): MCP servers spawned over s
 
 ### UI
 
-One stage ships in v1: plain ANSI streaming output (the permanent renderer; there is no separate `--no-tui` flag yet). A richer `pkg/tui` interface (streaming markdown, tool panels, input box, session picker) is planned as Stage 2 / a later PR; the first app pull request verifies that `blood pkg add tui` builds and renders before any TUI work lands.
+Two stages ship in v1. Stage 1: plain ANSI streaming output (the permanent `--no-tui` renderer). Stage 2: a richer TUI with streaming markdown, tool panels, input box, session picker, and permission menu (pre-release). The first app PR verified that `blood pkg add tui` builds and renders before TUI work landed.
 
 ## Repository
 
