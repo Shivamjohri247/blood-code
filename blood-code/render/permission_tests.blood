@@ -93,7 +93,14 @@ test "tui permission menu enter selects current option" {
         let ev_enter = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
         let action = on_key_tui(mut state, ev_enter, agent_cmd_ch, tui_inbox_ch)
         assert action == tui.Action.Redraw
-        let _ = update_tui(mut state, TuiMsg.PermissionResponse { choice: .YesAutoAllow }, _waker, agent_cmd_ch)
+        let perm_resp: TuiMsg = try { std.sync.Channel.recv(tui_inbox_ch)? } catch { _ => TuiMsg.Quit }
+        match perm_resp {
+            TuiMsg.PermissionResponse { choice } => {
+                assert choice == PermissionMenuChoice.YesAutoAllow
+            }
+            _ => { assert false }
+        }
+        let _ = update_tui(mut state, perm_resp, _waker, agent_cmd_ch)
         assert state.permission_menu_visible == false
         assert state.permission_pending == false
         terminal.WakeChannel.close(wake)

@@ -129,5 +129,32 @@ test "permission: persist_allow sets an allow rule on config" {
         .None => assert false
     }
     }
+}
 
+test "permission: persist_allow merges with existing tools object" {
+    provide { std.sys.MemFs() } {
+    let builder: std.json.ObjectBuilder = std.json.object()
+    std.json.ObjectBuilder.push(mut builder, "read", std.json.Value.Str("allow"))
+    let keys: buf<str> = builder.keys
+    let values: buf<std.json.Value> = builder.values
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "deny",
+        tools: std.json.Value.Object { keys: keys, values: values }
+        bash: BashPermissionConfig { allow: [], deny: [] },
+    }
+    let updated: PermissionConfig = persist_allow("/tmp/perms/persist_merge_test.json", "bash", cfg)
+    assert updated.tools.is_object()
+    let read_rule: std.json.Value = try { updated.tools.get("read")? } catch { _ => std.json.Value.Null }
+    assert read_rule.is_str()
+    match read_rule.as_str() {
+        .Some(v) => assert v == "allow"
+        .None => assert false
+    }
+    let bash_rule: std.json.Value = try { updated.tools.get("bash")? } catch { _ => std.json.Value.Null }
+    assert bash_rule.is_str()
+    match bash_rule.as_str() {
+        .Some(v) => assert v == "allow"
+        .None => assert false
+    }
+    }
 }

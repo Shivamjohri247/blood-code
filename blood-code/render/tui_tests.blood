@@ -87,6 +87,73 @@ test "on_key_tui types q when input non-empty" {
     }
 }
 
+test "on_key_tui clears input after slash command" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        input_state.set_text("/clear")
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let ev = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        assert action == tui.Action.Redraw
+        assert state.input_state.text() == ""
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+    }
+}
+
+test "on_key_tui clears input after model slash command" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        input_state.set_text("/model gpt-4")
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let ev = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        assert action == tui.Action.Redraw
+        assert state.input_state.text() == ""
+        assert state.model_name == "gpt-4"
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+    }
+}
+
 test "on_key_tui quits on Ctrl-D" {
     provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()

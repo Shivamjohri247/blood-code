@@ -10,6 +10,8 @@ test "slash parse is_slash identifies slash commands" {
     let r7: bool = !is_slash("help")
     let r8: bool = !is_slash("")
     let r9: bool = !is_slash("  /help")
+    let r10: bool = !is_slash("/")
+    let r11: bool = !is_slash("  ")
     assert(r1)
     assert(r2)
     assert(r3)
@@ -19,6 +21,8 @@ test "slash parse is_slash identifies slash commands" {
     assert(r7)
     assert(r8)
     assert(r9)
+    assert(r10)
+    assert(r11)
 }
 
 test "slash parse slash command parses help" {
@@ -121,6 +125,21 @@ test "slash parse slash command handles quoted args" {
     assert(passed)
 }
 
+test "slash parse slash command handles escaped quotes" {
+    let parsed: Option<SlashCommand> = parse_slash("/model \"gpt\\\"4\"")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "model"
+            let n2: bool = cmd.args.len() == 1u64
+            let n3: bool = cmd.args[0] == "gpt\"4"
+            passed = n1 && n2 && n3
+        }
+        .None => {}
+    }
+    assert(passed)
+}
+
 test "slash parse slash command handles multiple args" {
     let parsed: Option<SlashCommand> = parse_slash("/model gpt-4 high")
     let passed: bool = false
@@ -167,6 +186,21 @@ test "slash dispatch model with args" {
         SlashAction.Model { name, effort } => {
             let n1: bool = name == "gpt"
             let n2: bool = effort == "high"
+            passed = n1 && n2
+        }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "slash dispatch model no args returns empty name" {
+    let cmd: SlashCommand = SlashCommand { name: "model", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Model { name, effort } => {
+            let n1: bool = name == ""
+            let n2: bool = effort == ""
             passed = n1 && n2
         }
         _ => {}

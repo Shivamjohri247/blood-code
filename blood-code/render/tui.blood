@@ -11,7 +11,7 @@ pub enum AgentCmd {
     Stop,
 }
 
-@derive(std.Copy)
+@derive(std.Copy, std.Eq)
 pub enum PermissionMenuChoice { Yes, YesDontAsk, YesAutoAllow, NoComment }
 
 pub struct TuiState {
@@ -212,7 +212,12 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                     }
                     s.is_agent_running = false
                     s.reasoning_buf = ""
-                    if s.queued_messages.len() > 0u64 {
+                    if stop_reason == "error" {
+                        if s.queued_messages.len() > 0u64 {
+                            s.messages.push(Message { role: .System, content: "Agent error — queued messages cleared", is_streaming: false })
+                            s.queued_messages.clear()
+                        }
+                    } else if s.queued_messages.len() > 0u64 {
                         let next = s.queued_messages[0].clone()
                         let _ = s.queued_messages.try_remove(0)
                         s.messages.push(Message { role: .User, content: next.clone(), is_streaming: false })
@@ -234,13 +239,11 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                     let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: "" })
                 }
                 PermissionMenuChoice.YesDontAsk => {
-                    let perm_cfg: agent.PermissionConfig = agent.PermissionConfig {}
-                    let _ = agent.persist_allow(perm_path, s.permission_tool_name, move perm_cfg)
+                    let perm_cfg: agent.PermissionConfig = agent.load_permissions(perm_path)
+                    agent.persist_allow(perm_path, s.permission_tool_name, move perm_cfg)
                     let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: "" })
                 }
                 PermissionMenuChoice.YesAutoAllow => {
-                    let perm_cfg: agent.PermissionConfig = agent.PermissionConfig {}
-                    let _ = agent.persist_allow(perm_path, s.permission_tool_name, move perm_cfg)
                     let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: "" })
                 }
                 PermissionMenuChoice.NoComment => {
@@ -254,43 +257,78 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
     }
 }
 
+fn handle_permission_key(mut s: TuiState, code: u32, tui_inbox: std.sync.Channel<TuiMsg>) -> tui.Action {
+    if code == '1' {
+        let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .Yes })
+        return .Redraw
+    }
+    if code == '2' {
+        let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .YesDontAsk })
+        return .Redraw
+    }
+    if code == '3' {
+        let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .YesAutoAllow })
+        return .Redraw
+    }
+    if code == '4' {
+        let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .NoComment })
+        return .Redraw
+    }
+    if code == terminal.KEY_UP {
+        if s.permission_menu_selection > 0u64 {
+            s.permission_menu_selection = s.permission_menu_selection - 1u64
+        }
+        return .Redraw
+    }
+    if code == terminal.KEY_DOWN {
+        if s.permission_menu_selection < 3u64 {
+            s.permission_menu_selection = s.permission_menu_selection + 1u64
+        }
+        return .Redraw
+    }
+    if code == terminal.KEY_ENTER {
+        let choice: PermissionMenuChoice = match s.permission_menu_selection {
+            0u64 => PermissionMenuChoice.Yes,
+            1u64 => PermissionMenuChoice.YesDontAsk,
+            2u64 => PermissionMenuChoice.YesAutoAllow,
+            3u64 => PermissionMenuChoice.NoComment,
+            _ => PermissionMenuChoice.NoComment,
+        }
+        let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice })
+        return .Redraw
+    }
+    .None
+}
+
+fn handle_slash_input(mut s: TuiState, text: str, agent_cmd: std.sync.Channel<AgentCmd>) {
+    let parsed: Option<SlashCommand> = parse_slash(text)
+    match parsed {
+        .Some(cmd) => {
+            let slash_action = dispatch_slash(cmd)
+            handle_slash_action(mut s, slash_action, agent_cmd)
+        }
+        .None => {}
+    }
+    s.input_state.clear()
+}
+
+fn handle_regular_input(mut s: TuiState, text: str, agent_cmd: std.sync.Channel<AgentCmd>) {
+    if s.is_agent_running {
+        s.queued_messages.push(text.clone())
+    } else {
+        s.messages.push(Message { role: .User, content: text.clone(), is_streaming: false })
+        s.input_state.clear()
+        s.is_agent_running = true
+        let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: text.clone() })
+    }
+}
+
 fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>, tui_inbox: std.sync.Channel<TuiMsg>) -> tui.Action {
     if ev is .Key { code, mods, kind, .. } {
         if kind == terminal.KEY_RELEASE { return .None }
 
         if s.permission_menu_visible {
-            if code == '1' {
-                let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .Yes })
-                return .Redraw
-            }
-            if code == '2' {
-                let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .YesDontAsk })
-                return .Redraw
-            }
-            if code == '3' {
-                let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .YesAutoAllow })
-                return .Redraw
-            }
-            if code == '4' {
-                let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .NoComment })
-                return .Redraw
-            }
-            if code == terminal.KEY_UP {
-                if s.permission_menu_selection > 0u64 {
-                    s.permission_menu_selection = s.permission_menu_selection - 1u64
-                }
-                return .Redraw
-            }
-            if code == terminal.KEY_DOWN {
-                if s.permission_menu_selection < 3u64 {
-                    s.permission_menu_selection = s.permission_menu_selection + 1u64
-                }
-                return .Redraw
-            }
-            if code == terminal.KEY_ENTER {
-                return .Redraw
-            }
-            return .None
+            return handle_permission_key(mut s, code, tui_inbox)
         }
 
         if s.input_state.is_empty() && tui.matches_chord(tui.chord('q', 0), ev) {
@@ -307,21 +345,9 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
                 let text = s.input_state.text()
                 if text != "" {
                     if is_slash(text) {
-                        let parsed: Option<SlashCommand> = parse_slash(text)
-                        match parsed {
-                            .Some(cmd) => {
-                                let slash_action = dispatch_slash(cmd)
-                                handle_slash_action(mut s, slash_action, agent_cmd)
-                            }
-                            .None => {}
-                        }
-                    } else if s.is_agent_running {
-                        s.queued_messages.push(text.clone())
+                        handle_slash_input(mut s, text, agent_cmd)
                     } else {
-                        s.messages.push(Message { role: .User, content: text.clone(), is_streaming: false })
-                        s.input_state.clear()
-                        s.is_agent_running = true
-                        let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text })
+                        handle_regular_input(mut s, text, agent_cmd)
                     }
                 }
                 return .Redraw

@@ -67,3 +67,39 @@ test "tui drains queue after agent finishes" {
         std.sync.Channel.release(move agent_cmd_ch)
     }
 }
+
+test "tui clears queue on agent error" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: ["queued msg 1", "queued msg 2"]
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.MessageDelta { stop_reason: "error" } }, _waker, agent_cmd_ch)
+        assert state.queued_messages.len() == 0u64
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { role: .System, content, .. } => {
+                assert content == "Agent error — queued messages cleared"
+            }
+            _ => { assert false }
+        }
+        assert state.is_agent_running == false
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+    }
+}

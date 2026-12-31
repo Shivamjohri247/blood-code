@@ -69,9 +69,19 @@ pub fn gate_tool(name: str, input: str, config: PermissionConfig) -> Decision {
 pub fn persist_allow(path: str, name: str, move config: PermissionConfig) -> PermissionConfig needs { std.sys.Fs } {
     let cfg: PermissionConfig = config
     let builder: std.json.ObjectBuilder = std.json.object()
+    match cfg.tools {
+        std.json.Value.Object { keys, values } => {
+            let idx: u64 = 0u64
+            while idx < keys.len() {
+                std.json.ObjectBuilder.push(mut builder, keys[idx].clone(), values[idx].clone())
+                idx = idx + 1u64
+            }
+        }
+        _ => {}
+    }
     std.json.ObjectBuilder.push(mut builder, name, std.json.Value.Str("allow"))
     cfg.tools = std.json.ObjectBuilder.finish(move builder)
     let json: str = std.json.encode(cfg)
-    let _ = try { std.sys.write_text(path, json)? } catch { _ => () }
+    try { std.sys.write_text(path, json)? }
     cfg
 }
