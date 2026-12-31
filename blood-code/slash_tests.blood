@@ -136,3 +136,86 @@ test "slash parse slash command handles multiple args" {
     }
     assert(passed)
 }
+
+test "slash dispatch help" {
+    let cmd: SlashCommand = SlashCommand { name: "help", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Help => { passed = true }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "slash dispatch clear" {
+    let cmd: SlashCommand = SlashCommand { name: "clear", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Clear => { passed = true }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "slash dispatch model with args" {
+    let cmd: SlashCommand = SlashCommand { name: "model", args: ["gpt", "high"] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Model { name, effort } => {
+            let n1: bool = name == "gpt"
+            let n2: bool = effort == "high"
+            passed = n1 && n2
+        }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "slash dispatch quit" {
+    let cmd: SlashCommand = SlashCommand { name: "quit", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Quit => { passed = true }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "slash dispatch cost" {
+    let cmd: SlashCommand = SlashCommand { name: "cost", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Cost => { passed = true }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "slash dispatch usage" {
+    let cmd: SlashCommand = SlashCommand { name: "usage", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Usage => { passed = true }
+        _ => {}
+    }
+    assert(passed)
+}
+
+test "slash dispatch unknown" {
+    let cmd: SlashCommand = SlashCommand { name: "unknown", args: [] }
+    let action = dispatch_slash(cmd)
+    let passed: bool = false
+    match action {
+        SlashAction.Unknown { name } => {
+            passed = name == "unknown"
+        }
+        _ => {}
+    }
+    assert(passed)
+}

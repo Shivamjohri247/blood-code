@@ -1,0 +1,103 @@
+namespace blood_code
+
+test "tui permission menu shows on ask" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: true
+            permission_tool_name: "bash"
+            permission_tool_input: "{\"command\": \"echo test\"}"
+            permission_menu_visible: true
+            permission_menu_selection: 0u64
+            queued_messages: []
+        }
+        let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(60, 20)
+        app.draw { mut v => draw_tui(state, mut v) }
+        assert app.contains("Permission Required")
+        assert app.contains("bash")
+        assert app.contains("1. Yes")
+        assert app.contains("2. Yes, don't ask again")
+        assert app.contains("3. Yes, auto-allow this session")
+        assert app.contains("4. No (+ comment)")
+    }
+}
+
+test "tui permission menu selection changes on up down" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: true
+            permission_tool_name: "bash"
+            permission_tool_input: "{\"command\": \"echo test\"}"
+            permission_menu_visible: true
+            permission_menu_selection: 0u64
+            queued_messages: []
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let ev_down = terminal.Event.Key { code: terminal.KEY_DOWN, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_DOWN, us_key: .None }
+        let action = on_key_tui(mut state, ev_down, agent_cmd_ch, tui_inbox_ch)
+        assert action == tui.Action.Redraw
+        assert state.permission_menu_selection == 1u64
+        let action2 = on_key_tui(mut state, ev_down, agent_cmd_ch, tui_inbox_ch)
+        assert action2 == tui.Action.Redraw
+        assert state.permission_menu_selection == 2u64
+        let ev_up = terminal.Event.Key { code: terminal.KEY_UP, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_UP, us_key: .None }
+        let action3 = on_key_tui(mut state, ev_up, agent_cmd_ch, tui_inbox_ch)
+        assert action3 == tui.Action.Redraw
+        assert state.permission_menu_selection == 1u64
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+    }
+}
+
+test "tui permission menu enter selects current option" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: true
+            permission_tool_name: "bash"
+            permission_tool_input: "{\"command\": \"echo test\"}"
+            permission_menu_visible: true
+            permission_menu_selection: 2u64
+            queued_messages: []
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let ev_enter = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
+        let action = on_key_tui(mut state, ev_enter, agent_cmd_ch, tui_inbox_ch)
+        assert action == tui.Action.Redraw
+        let _ = update_tui(mut state, TuiMsg.PermissionResponse { choice: .YesAutoAllow }, _waker, agent_cmd_ch)
+        assert state.permission_menu_visible == false
+        assert state.permission_pending == false
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+    }
+}

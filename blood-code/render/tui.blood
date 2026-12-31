@@ -3,12 +3,16 @@ namespace blood_code
 pub enum TuiMsg {
     LlmEvent { event: agent.LlmEvent },
     Quit,
+    PermissionResponse { choice: PermissionMenuChoice },
 }
 
 pub enum AgentCmd {
     Run { text: str },
     Stop,
 }
+
+@derive(std.Copy)
+pub enum PermissionMenuChoice { Yes, YesDontAsk, YesAutoAllow, NoComment }
 
 pub struct TuiState {
     pub input_state: tui.TextInputState
@@ -18,6 +22,12 @@ pub struct TuiState {
     pub input_height: u16
     pub reasoning_visible: bool
     pub reasoning_buf: str
+    pub permission_pending: bool
+    pub permission_tool_name: str
+    pub permission_tool_input: str
+    pub permission_menu_visible: bool
+    pub permission_menu_selection: u64
+    pub queued_messages: Vec<str>
 }
 
 pub struct Message {
@@ -52,6 +62,12 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         input_height: 3u16
         reasoning_visible: false
         reasoning_buf: ""
+        permission_pending: false
+        permission_tool_name: ""
+        permission_tool_input: ""
+        permission_menu_visible: false
+        permission_menu_selection: 0u64
+        queued_messages: []
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -96,7 +112,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
             mut rt, mut state, ui_cfg, wake, inbox,
             { mut s, mut v => draw_tui(s, mut v) },
             { mut s, move msg => update_tui(mut s, msg, waker, agent_cmd_ch) },
-            { mut s, ev, _ => on_key_tui(mut s, ev, agent_cmd_ch) },
+            { mut s, ev, _ => on_key_tui(mut s, ev, agent_cmd_ch, inbox) },
         )
         std.sync.Channel.close(inbox)
         let _ = std.sync.Channel.send(agent_cmd_ch, AgentCmd.Stop)
@@ -133,6 +149,27 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
                     v.text(s.reasoning_buf, tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes, wrap: true, width: .Fill })
                 }
             }
+            if s.permission_menu_visible {
+                v.text("", tui.TextOptions {})
+                v.text("┌─ Permission Required ─────────────────────┐", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes })
+                let tool_line = "│ Tool: "
+                std.text.push(mut tool_line, s.permission_tool_name)
+                v.text(tool_line, tui.TextOptions { foreground: v.theme.text.foreground })
+                v.text("│", tui.TextOptions {})
+                let opts: [str] = ["1. Yes", "2. Yes, don't ask again", "3. Yes, auto-allow this session", "4. No (+ comment)"]
+                let idx: u64 = 0u64
+                while idx < opts.len() {
+                    let prefix = if idx == s.permission_menu_selection { "▸ " } else { "  " }
+                    let line = prefix.clone()
+                    std.text.push(mut line, opts[idx])
+                    let fg = if idx == s.permission_menu_selection { v.theme.accent.foreground } else { v.theme.text.foreground }
+                    let full_line = "│ "
+                    std.text.push(mut full_line, line)
+                    v.text(full_line, tui.TextOptions { foreground: fg })
+                    idx = idx + 1u64
+                }
+                v.text("└────────────────────────────────────────────┘", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes })
+            }
         }
         v.divider(tui.DividerOptions { foreground: v.theme.border, axis: .Horizontal })
         v.row(tui.Box { width: .Fill, height: .Fixed(s.input_height), background: v.theme.sunken, padding: tui.Insets.xy(1, 0), gap: 1 }) { mut v =>
@@ -150,7 +187,7 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
     }
 }
 
-fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: std.sync.Channel<AgentCmd>) -> tui.Action {
+fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: std.sync.Channel<AgentCmd>) -> tui.Action needs { std.sys.Fs } {
     match msg {
         TuiMsg.LlmEvent { event } => {
             match event {
@@ -175,18 +212,87 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                     }
                     s.is_agent_running = false
                     s.reasoning_buf = ""
+                    if s.queued_messages.len() > 0u64 {
+                        let next = s.queued_messages[0].clone()
+                        let _ = s.queued_messages.try_remove(0)
+                        s.messages.push(Message { role: .User, content: next.clone(), is_streaming: false })
+                        s.is_agent_running = true
+                        let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: next })
+                    }
                     .Redraw
                 }
                 _ => { .None }
             }
         }
         TuiMsg.Quit => .Quit,
+        TuiMsg.PermissionResponse { choice } => {
+            s.permission_menu_visible = false
+            s.permission_pending = false
+            let perm_path = "~/.blood-code/permissions.json"
+            match choice {
+                PermissionMenuChoice.Yes => {
+                    let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: "" })
+                }
+                PermissionMenuChoice.YesDontAsk => {
+                    let perm_cfg: agent.PermissionConfig = agent.PermissionConfig {}
+                    let _ = agent.persist_allow(perm_path, s.permission_tool_name, move perm_cfg)
+                    let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: "" })
+                }
+                PermissionMenuChoice.YesAutoAllow => {
+                    let perm_cfg: agent.PermissionConfig = agent.PermissionConfig {}
+                    let _ = agent.persist_allow(perm_path, s.permission_tool_name, move perm_cfg)
+                    let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: "" })
+                }
+                PermissionMenuChoice.NoComment => {
+                    s.messages.push(Message { role: .System, content: "Tool denied by user", is_streaming: false })
+                }
+            }
+            s.permission_tool_name = ""
+            s.permission_tool_input = ""
+            .Redraw
+        }
     }
 }
 
-fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>) -> tui.Action {
+fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>, tui_inbox: std.sync.Channel<TuiMsg>) -> tui.Action {
     if ev is .Key { code, mods, kind, .. } {
         if kind == terminal.KEY_RELEASE { return .None }
+
+        if s.permission_menu_visible {
+            if code == '1' {
+                let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .Yes })
+                return .Redraw
+            }
+            if code == '2' {
+                let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .YesDontAsk })
+                return .Redraw
+            }
+            if code == '3' {
+                let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .YesAutoAllow })
+                return .Redraw
+            }
+            if code == '4' {
+                let _ = std.sync.Channel.try_send(tui_inbox, TuiMsg.PermissionResponse { choice: .NoComment })
+                return .Redraw
+            }
+            if code == terminal.KEY_UP {
+                if s.permission_menu_selection > 0u64 {
+                    s.permission_menu_selection = s.permission_menu_selection - 1u64
+                }
+                return .Redraw
+            }
+            if code == terminal.KEY_DOWN {
+                if s.permission_menu_selection < 3u64 {
+                    s.permission_menu_selection = s.permission_menu_selection + 1u64
+                }
+                return .Redraw
+            }
+            if code == terminal.KEY_ENTER {
+                return .Redraw
+            }
+            return .None
+        }
+
         if s.input_state.is_empty() && tui.matches_chord(tui.chord('q', 0), ev) {
             return tui.Action.Quit
         }
@@ -199,7 +305,7 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
         match action {
             tui.InputAction.Submit => {
                 let text = s.input_state.text()
-                if text != "" && !s.is_agent_running {
+                if text != "" {
                     if is_slash(text) {
                         let parsed: Option<SlashCommand> = parse_slash(text)
                         match parsed {
@@ -209,6 +315,8 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
                             }
                             .None => {}
                         }
+                    } else if s.is_agent_running {
+                        s.queued_messages.push(text.clone())
                     } else {
                         s.messages.push(Message { role: .User, content: text.clone(), is_streaming: false })
                         s.input_state.clear()

@@ -1,0 +1,47 @@
+namespace agent
+
+test "permission ask path returns decision" {
+    let builder: std.json.ObjectBuilder = std.json.object()
+    std.json.ObjectBuilder.push(mut builder, "bash", std.json.Value.Str("ask"))
+    let keys: buf<str> = builder.keys
+    let values: buf<std.json.Value> = builder.values
+    let perm_cfg: PermissionConfig = PermissionConfig {
+        default: "ask"
+        tools: std.json.Value.Object { keys: keys, values: values }
+        bash: BashPermissionConfig {}
+    }
+    let decision: Decision = decide_tool("bash", "{\"command\": \"echo hello\"}", perm_cfg)
+    assert(decision == Decision.Ask)
+}
+
+test "permission persist_allow saves allow decision" {
+    provide { std.sys.Fs = std.sys.MemFs } {
+        let perm_cfg: PermissionConfig = PermissionConfig {
+            default: "ask"
+            tools: std.json.Value.Null
+            bash: BashPermissionConfig {}
+        }
+        let path = "/tmp/test_perms.json"
+        try { std.sys.Fs.remove(path)? } catch { _ => () }
+        let updated = persist_allow(path, "bash", move perm_cfg)
+        let has_allow: bool = false
+        match updated.tools {
+            std.json.Value.Object { keys, values } => {
+                let idx: u64 = 0u64
+                while idx < keys.len() {
+                    if keys[idx] == "bash" {
+                        let v: std.json.Value = values[idx].clone()
+                        match v.as_str() {
+                            .Some(s) => { has_allow = s == "allow" }
+                            .None => {}
+                        }
+                        break ()
+                    }
+                    idx = idx + 1u64
+                }
+            }
+            _ => {}
+        }
+        assert(has_allow)
+    }
+}

@@ -11,6 +11,12 @@ test "tui draw renders the input line" {
         input_height: 3u16
         reasoning_visible: false
         reasoning_buf: ""
+        permission_pending: false
+        permission_tool_name: ""
+        permission_tool_input: ""
+        permission_menu_visible: false
+        permission_menu_selection: 0u64
+        queued_messages: []
     }
     let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
     app.draw { mut v => draw_tui(state, mut v) }
@@ -28,15 +34,23 @@ test "on_key_tui quits on q when input empty" {
             input_height: 3u16
             reasoning_visible: false
             reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
         let ev = terminal.Event.Key { code: 'q', mods: 0u8, kind: terminal.KEY_PRESS, key: 'q', us_key: .Some('q') }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
         assert action == tui.Action.Quit
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
     }
 }
 
@@ -52,16 +66,24 @@ test "on_key_tui types q when input non-empty" {
             input_height: 3u16
             reasoning_visible: false
             reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
         let ev = terminal.Event.Key { code: 'q', mods: 0u8, kind: terminal.KEY_PRESS, key: 'q', us_key: .Some('q') }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
         assert action == tui.Action.Redraw
         assert state.input_state.text() == "helloq"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
     }
 }
 
@@ -76,15 +98,23 @@ test "on_key_tui quits on Ctrl-D" {
             input_height: 3u16
             reasoning_visible: false
             reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
         let ev = terminal.Event.Key { code: 'd', mods: terminal.MOD_CTRL, kind: terminal.KEY_PRESS, key: 'd', us_key: .Some('d') }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
         assert action == tui.Action.Quit
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
     }
 }
 
@@ -99,6 +129,12 @@ test "tui update accumulates text deltas and flushes on message delta" {
             input_height: 3u16
             reasoning_visible: false
             reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -130,6 +166,12 @@ test "tui update accumulates reasoning deltas separately" {
             input_height: 3u16
             reasoning_visible: false
             reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -163,19 +205,27 @@ test "tui reasoning_visible toggle on Ctrl+T" {
             input_height: 3u16
             reasoning_visible: false
             reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
         let ev = terminal.Event.Key { code: 't', mods: terminal.MOD_CTRL, kind: terminal.KEY_PRESS, key: 't', us_key: .Some('t') }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
         assert action == tui.Action.Redraw
         assert state.reasoning_visible == true
-        let action2 = on_key_tui(mut state, ev, agent_cmd_ch)
+        let action2 = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
         assert action2 == tui.Action.Redraw
         assert state.reasoning_visible == false
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
     }
 }
 
@@ -190,6 +240,12 @@ test "tui update resets reasoning_buf across turns" {
             input_height: 3u16
             reasoning_visible: false
             reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
