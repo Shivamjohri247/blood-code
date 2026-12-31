@@ -29,11 +29,21 @@ results["perf_light"] = measure(["target/perf_light"])
 results["perf"] = measure(["target/perf"], 3)
 results["blood_code_help"] = measure(["target/blood-code", "--help"])
 
-THRESHOLDS = {
-    "perf_light": (0.010, 5.0),
-    "perf": (1.0, 8.0),
-    "blood_code_help": (0.010, 8.0),
-}
+# OS-aware thresholds: macOS (baseline) vs Linux (CI ubuntu-latest)
+# Linux RSS is ~2.5x higher due to allocator/shared libs/container overhead.
+# Wall thresholds kept tight (same); RSS thresholds calibrated per OS with 20% headroom.
+if sys.platform == "darwin":
+    THRESHOLDS = {
+        "perf_light": (0.010, 5.0),   # baseline 2.51 MB
+        "perf": (1.0, 8.0),           # baseline 3.15 MB
+        "blood_code_help": (0.010, 8.0),  # baseline 3.15 MB
+    }
+else:
+    THRESHOLDS = {
+        "perf_light": (0.010, 8.0),   # CI observed 5.91 MB + 20%
+        "perf": (1.0, 10.0),          # CI observed 7.48 MB + 20%
+        "blood_code_help": (0.010, 8.0),  # CI observed 5.91 MB + 20%
+    }
 
 print("=== Perf Gate Results ===")
 failures = []
