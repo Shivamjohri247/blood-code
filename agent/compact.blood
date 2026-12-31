@@ -14,6 +14,35 @@ pub fn history_chars(history: Vec<Msg>) -> u64 {
     total
 }
 
+pub fn summary_prompt(older: Vec<Msg>) -> str {
+    let sb: str = ""
+    std.text.push(mut sb, "You are summarizing a conversation session for continuation. Produce a structured summary.\n\n")
+    std.text.push(mut sb, "Objective: what the user is trying to accomplish in this session.\n")
+    std.text.push(mut sb, "Requirements: constraints and requirements the user has stated.\n")
+    std.text.push(mut sb, "Decisions: technical and design decisions made so far.\n")
+    std.text.push(mut sb, "Work State: what has been completed, what is in progress, what is blocked.\n")
+    std.text.push(mut sb, "Next Move: the single most important next step.\n")
+    std.text.push(mut sb, "Relevant Files: file paths referenced and their roles.\n")
+    std.text.push(mut sb, "Important Context: anything else needed to continue without re-reading history.\n\n")
+    std.text.push(mut sb, "Conversation history to summarize:\n\n")
+    for m in older {
+        match m {
+            Msg.User { text } => { std.text.push(mut sb, "user: "); std.text.push(mut sb, text); std.text.push(mut sb, "\n") }
+            Msg.Assistant { text, .. } => { std.text.push(mut sb, "assistant: "); std.text.push(mut sb, text); std.text.push(mut sb, "\n") }
+            Msg.ToolResult { content, .. } => { std.text.push(mut sb, "tool: "); std.text.push(mut sb, content); std.text.push(mut sb, "\n") }
+        }
+    }
+    std.text.push(mut sb, "\nEnd of conversation history.\n")
+    sb
+}
+
+pub fn compress_prompt(older: Vec<Msg>) -> str { summary_prompt(older) }
+pub fn build_summary_prompt(older: Vec<Msg>) -> str { summary_prompt(older) }
+pub fn compact_prompt(older: Vec<Msg>) -> str { summary_prompt(older) }
+pub fn summary_template() -> str {
+    "Objective: what the user is trying to accomplish in this session.\nRequirements: constraints and requirements the user has stated.\nDecisions: technical and design decisions made so far.\nWork State: what has been completed, what is in progress, what is blocked.\nNext Move: the single most important next step.\nRelevant Files: file paths referenced and their roles.\nImportant Context: anything else needed to continue without re-reading history.\n"
+}
+
 pub fn maybe_compress(move history: Vec<Msg>) -> Vec<Msg> needs { Provider } fails { ProviderError } {
     if history_chars(history) <= compact_budget() { return history }
     let keep_tail: u64 = 4u64
@@ -33,15 +62,7 @@ pub fn maybe_compress(move history: Vec<Msg>) -> Vec<Msg> needs { Provider } fai
         older.push(history[j].clone())
         j = j + 1u64
     }
-    let sb: str = ""
-    std.text.push(mut sb, "Summarize the following conversation history concisely, preserving decisions, file paths, and tool results, for continuation.\n\n")
-    for m in older {
-        match m {
-            Msg.User { text } => { std.text.push(mut sb, "user: "); std.text.push(mut sb, text); std.text.push(mut sb, "\n") }
-            Msg.Assistant { text, .. } => { std.text.push(mut sb, "assistant: "); std.text.push(mut sb, text); std.text.push(mut sb, "\n") }
-            Msg.ToolResult { content, .. } => { std.text.push(mut sb, "tool: "); std.text.push(mut sb, content); std.text.push(mut sb, "\n") }
-        }
-    }
+    let sb: str = summary_prompt(older)
     let turn_req: TurnRequest = TurnRequest { model: "summary", system: "", messages: [Msg.User { text: sb }], tools: [], session_id: "", session_dir: "", cwd: "" }
     let result: TurnResult = Provider.stream(turn_req, |_| true)?
     let summary: Msg = Msg.User { text: result.text }

@@ -27,3 +27,34 @@ test "maybe_compress summarizes over-budget history keeping a tail" {
         match out[0] { Msg.User { text } => assert text == "SUMMARY", _ => {} }
     }
 }
+
+test "summary_prompt contains structured template sections" {
+    let h: Vec<Msg> = [Msg.User { text: "hi" }]
+    let p: str = summary_prompt(h)
+    assert p.contains("Objective:")
+    assert p.contains("Requirements:")
+    assert p.contains("Decisions:")
+    assert p.contains("Work State:")
+    assert p.contains("Next Move:")
+    assert p.contains("Relevant Files:")
+    assert p.contains("Important Context:")
+    assert p.contains("user: hi")
+}
+
+test "summary_template contains all sections" {
+    let t: str = summary_template()
+    assert t.contains("Objective:")
+    assert t.contains("Requirements:")
+    assert t.contains("Decisions:")
+    assert t.contains("Work State:")
+    assert t.contains("Next Move:")
+    assert t.contains("Relevant Files:")
+    assert t.contains("Important Context:")
+}
+
+test "compress_prompt and build_summary_prompt alias summary_prompt" {
+    let h: Vec<Msg> = [Msg.User { text: "x" }]
+    assert compress_prompt(h) == summary_prompt(h)
+    assert build_summary_prompt(h) == summary_prompt(h)
+    assert compact_prompt(h) == summary_prompt(h)
+}
