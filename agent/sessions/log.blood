@@ -27,6 +27,18 @@ pub struct MetaLine {
     pub cwd: str,
 }
 
+pub fn append_meta(dir: str, move id: str, move model: str, move cwd: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let line: MetaLine = MetaLine { id: id, ts_ns: std.time.wall_ns().to_u64(), model: model, cwd: cwd }
+    let path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
+    let fd: std.os.Fd = std.sys.Fs.open(path, std.sys.OpenHow.Append)?
+    defer std.sys.Fs.close(move fd)?
+    let encoded: str = std.json.encode<MetaLine>(line)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str(encoded)
+    out.push_str("\n")
+    std.sys.Fs.write_all(fd, out.view_of())?
+}
+
 pub fn session_id() -> str needs { std.sys.Clock } {
     "${std.time.wall_ns().to_u64()}"
 }

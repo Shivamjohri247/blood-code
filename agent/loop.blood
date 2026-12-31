@@ -5,35 +5,63 @@ pub struct LoopConfig { pub max_turns: u64 = 8u64 }
 
 pub struct LoopOutcome { pub history: Vec<Msg>, pub turns: u64, pub stop_reason: str }
 
-pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, mcp_handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError, std.sys.IoError } {
+pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, move pool: McpPool) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError, std.sys.IoError } {
     let model: str = req.model
     let system: str = req.system
-    let tools: Vec<ToolSpec> = tool_specs(mcp_handles)
+    let tools: Vec<ToolSpec> = tool_specs(pool.handles)
     let history: Vec<Msg> = req.messages.clone()
     let turns: u64 = 0u64
     let stop_reason: str = ""
+    let current_pool: McpPool = pool
+    let done: bool = false
     loop {
         turns = turns + 1u64
-        let turn_req: TurnRequest = TurnRequest { model: model.clone(), system: system.clone(), messages: history.clone(), tools: tools.clone(), session_id: req.session_id.clone(), session_dir: req.session_dir.clone(), cwd: req.cwd.clone() }
-        let result: TurnResult = Provider.stream(turn_req, on_event)?
+        let compressed: Vec<Msg> = try { maybe_compress(move history)? } catch {
+            ProviderError.NoKey { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "compress failed" } }
+            ProviderError.Transport { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "compress failed" } }
+            ProviderError.BadStatus { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "compress failed" } }
+        }
+        let turn_req: TurnRequest = TurnRequest { model: model.clone(), system: system.clone(), messages: compressed.clone(), tools: tools.clone(), session_id: req.session_id.clone(), session_dir: req.session_dir.clone(), cwd: req.cwd.clone() }
+        let result: TurnResult = try {
+            Provider.stream(turn_req, on_event)?
+        } catch {
+            ProviderError.NoKey { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+            ProviderError.Transport { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+            ProviderError.BadStatus { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+        }
+        history = compressed
         history.push(Msg.Assistant { text: result.text.clone(), calls: result.calls.clone() })
-        if req.session_dir != "" { append_msg_with(req.session_dir, move agent.AppendMsg { id: req.session_id.clone(), role: "assistant", content: result.text, model: req.model.clone(), cwd: req.cwd.clone() })? }
+        if req.session_dir != "" { try { append_msg_with(req.session_dir, move agent.AppendMsg { id: req.session_id.clone(), role: "assistant", content: result.text, model: req.model.clone(), cwd: req.cwd.clone() })? } catch { _ => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "session write error" } } } }
         if result.calls.len() == 0u64 {
             stop_reason = result.stop_reason
+            done = true
             break ()
         }
-        for call in result.calls {
+        let call_count: u64 = result.calls.len()
+        let call_idx: u64 = 0u64
+        loop {
+            if call_idx >= call_count { break () }
+            let call: ToolCall = result.calls[call_idx].clone()
             let is_error: bool = false
-            let content: str = try { execute_tool(call.name, call.input, mcp_handles)? } catch {
-                ToolError { detail } => { is_error = true; detail }
+            let (content, new_pool): (str, McpPool) = try { execute_tool(call.name, call.input, move current_pool)? } catch {
+                ToolError { detail } => { is_error = true; (detail, McpPool { handles: [], connections: [] }) }
             }
+            current_pool = new_pool
             history.push(Msg.ToolResult { call_id: call.id.clone(), content: content.clone(), is_error: is_error })
-            if req.session_dir != "" { append_msg_with(req.session_dir, move agent.AppendMsg { id: req.session_id.clone(), role: "tool_result", content: content, model: req.model.clone(), cwd: req.cwd.clone() })? }
+            if req.session_dir != "" { try { append_msg_with(req.session_dir, move agent.AppendMsg { id: req.session_id.clone(), role: "tool_result", content: content, model: req.model.clone(), cwd: req.cwd.clone() })? } catch { _ => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "session write error" } } } }
+            call_idx = call_idx + 1u64
         }
         if turns >= config.max_turns {
             stop_reason = "max_turns"
+            done = true
             break ()
         }
     }
+    drop_pool(move current_pool)
     LoopOutcome { history: history, turns: turns, stop_reason: stop_reason }
+}
+
+pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, move handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError, std.sys.IoError } {
+    let pool: McpPool = McpPool { handles: handles, connections: [] }
+    run_agent_pool(req, config, on_event, move pool)?
 }

@@ -23,7 +23,7 @@ priv fn require_str(c: std.json.Cursor, key: str) -> str fails { ToolError } {
     }
 }
 
-pub fn tool_specs(mcp_handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
+pub fn tool_specs(handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
     let specs: Vec<ToolSpec> = []
     specs.push(ToolSpec { name: "bash", description: "Run a shell command via /bin/sh -c and return its stdout and stderr.", schema: "{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}" })
     specs.push(ToolSpec { name: "read", description: "Read a file and return its contents (truncated to ~4KB).", schema: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}" })
@@ -35,8 +35,14 @@ pub fn tool_specs(mcp_handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
     specs.push(ToolSpec { name: "todowrite", description: "Manage a todo list (add/done/list).", schema: "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"},\"id\":{\"type\":\"integer\"},\"path\":{\"type\":\"string\"}},\"required\":[\"action\"]}" })
     specs.push(ToolSpec { name: "webfetch", description: "Fetch a URL and return its text content (HTML stripped).", schema: "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}" })
     specs.push(ToolSpec { name: "task", description: "Launch a subagent with its own history and tool subset (no recursive task).", schema: "{\"type\":\"object\",\"properties\":{\"prompt\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"system\":{\"type\":\"string\"}},\"required\":[\"prompt\"]}" })
-    let mcp_specs: Vec<ToolSpec> = mcp_tool_specs(mcp_handles)
+    let mcp_specs: Vec<ToolSpec> = mcp_tool_specs(handles)
     for s in mcp_specs { specs.push(s.clone()) }
+    specs
+}
+
+pub fn tool_specs_pool(move pool: McpPool) -> Vec<ToolSpec> needs { std.sys.Process } {
+    let specs: Vec<ToolSpec> = tool_specs(pool.handles)
+    drop_pool(move pool)
     specs
 }
 
@@ -54,19 +60,33 @@ pub fn tool_specs_subagent() -> Vec<ToolSpec> {
     specs
 }
 
-pub fn execute_tool(name: str, input: str, mcp_handles: Vec<McpToolHandle>) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
-    if name.starts_with("mcp__") {
-        return mcp_call(mcp_handles, name, input)?
+priv fn drop_pool(move pool: agent.McpPool) needs { std.sys.Process } {
+    for conn in move pool.connections {
+        conn.child.abort()
     }
-    if name == "bash" { return try { tool_bash(input)? } catch { _ => fail ToolError { detail: "bash: tool error" } } }
-    if name == "read" { return try { tool_read(input)? } catch { _ => fail ToolError { detail: "read: tool error" } } }
-    if name == "write" { return try { tool_write(input)? } catch { _ => fail ToolError { detail: "write: tool error" } } }
-    if name == "edit" { return try { tool_edit(input)? } catch { _ => fail ToolError { detail: "edit: tool error" } } }
-    if name == "glob" { return try { tool_glob(input)? } catch { _ => fail ToolError { detail: "glob: tool error" } } }
-    if name == "grep" { return try { tool_grep(input)? } catch { _ => fail ToolError { detail: "grep: tool error" } } }
-    if name == "ls" { return try { tool_ls(input)? } catch { _ => fail ToolError { detail: "ls: tool error" } } }
-    if name == "todowrite" { return try { tool_todo(input)? } catch { _ => fail ToolError { detail: "todowrite: tool error" } } }
-    if name == "webfetch" { return try { tool_webfetch(input)? } catch { _ => fail ToolError { detail: "webfetch: tool error" } } }
-    if name == "task" { return try { tool_task(input)? } catch { _ => fail ToolError { detail: "task: tool error" } } }
-    fail ToolError { detail: "unknown tool: $name" }
+}
+
+pub fn execute_tool(name: str, input: str, move mcp_pool: agent.McpPool) -> (str, agent.McpPool) needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
+    if name.starts_with("mcp__") {
+        return mcp_call(move mcp_pool, name, input)?
+    }
+    if name != "bash" && name != "read" && name != "write" && name != "edit" && name != "glob" && name != "grep" && name != "ls" && name != "todowrite" && name != "webfetch" && name != "task" {
+        drop_pool(move mcp_pool)
+        fail ToolError { detail: "unknown tool: $name" }
+    }
+    let result: str = try {
+        if name == "bash" { tool_bash(input)? }
+        else if name == "read" { tool_read(input)? }
+        else if name == "write" { tool_write(input)? }
+        else if name == "edit" { tool_edit(input)? }
+        else if name == "glob" { tool_glob(input)? }
+        else if name == "grep" { tool_grep(input)? }
+        else if name == "ls" { tool_ls(input)? }
+        else if name == "todowrite" { tool_todo(input)? }
+        else if name == "webfetch" { tool_webfetch(input)? }
+        else { tool_task(input)? }
+    } catch {
+        ToolError { detail } => { drop_pool(move mcp_pool); fail ToolError { detail: detail } }
+    }
+    (result, mcp_pool)
 }

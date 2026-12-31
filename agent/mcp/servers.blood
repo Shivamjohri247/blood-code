@@ -19,6 +19,19 @@ pub struct McpToolHandle {
     pub input_schema: mcp.Schema
 }
 
+pub struct McpConnection {
+    pub server: str
+    pub child: std.sys.IoChild
+    pub client: jsonrpc.Client
+    pub line_buf: std.bytes.Bytes
+    pub tools: Vec<mcp.Tool>
+}
+
+pub struct McpPool {
+    pub handles: Vec<McpToolHandle>
+    pub connections: Vec<McpConnection>
+}
+
 pub fn load_mcp_config() -> McpConfig needs { std.sys.Fs, std.sys.Env } {
     let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
     let path: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "mcp.json")
@@ -37,17 +50,20 @@ priv struct InitClientInfo { pub name: str, pub version: str }
 
 @derive(std.Json)
 priv struct InitParams {
-    pub protocolVersion: str,
-    pub capabilities: InitCapabilities,
-    pub clientInfo: InitClientInfo,
+    pub protocolVersion: str
+    pub capabilities: InitCapabilities
+    pub clientInfo: InitClientInfo
 }
 
 pub fn connect_all(config: McpConfig) -> Vec<McpToolHandle> needs { std.sys.Process } fails { mcp.Error, jsonrpc.Error, std.sys.IoError } {
     let handles: Vec<McpToolHandle> = []
+    let pool: McpPool = McpPool { handles: [], connections: [] }
     let keys: [str] = config.servers.keys_view()
-    for i in 0..keys.len() {
+    let i: u64 = 0u64
+    loop {
+        if i >= keys.len() { break () }
         let name: str = keys[i]
-        let scfg: McpServerConfig = match config.servers.get_cloned_str(name) { .Some(s) => s, .None => continue () }
+        let scfg: McpServerConfig = match config.servers.get_cloned_str(name) { .Some(s) => s, .None => { i = i + 1u64; continue () } }
         let argv: Vec<str> = [scfg.command]
         for a in scfg.args { argv.push(a.clone()) }
         let cmd: std.sys.Command = std.sys.argv_command(argv)
@@ -58,59 +74,99 @@ pub fn connect_all(config: McpConfig) -> Vec<McpToolHandle> needs { std.sys.Proc
             cmd.env = .Some(env_vec)
         }
         let opts: std.sys.SpawnOptions = std.sys.SpawnOptions.piped()
-        let child: std.sys.IoChild = std.sys.spawn_io(cmd, opts)?
-        let tools: Vec<mcp.Tool> = connect_server(child, name)?
-        for t in tools {
+        let child: std.sys.IoChild = try { std.sys.spawn_io(cmd, opts)? } catch { e => { drop_pool(move pool); return handles } }
+        let conn: McpConnection = try { connect_server(child, name.clone())? } catch { e => { drop_pool(move pool); return handles } }
+        for t in conn.tools.clone() {
             handles.push(McpToolHandle {
-                server: name.clone(),
-                tool_name: t.name.clone(),
-                input_schema: t.input_schema.clone(),
+                server: name.clone()
+                tool_name: t.name.clone()
+                input_schema: t.input_schema.clone()
+            })
+            pool.handles.push(McpToolHandle {
+                server: name.clone()
+                tool_name: t.name.clone()
+                input_schema: t.input_schema.clone()
             })
         }
+        pool.connections.push(conn)
+        i = i + 1u64
     }
+    drop_pool(move pool)
     handles
 }
 
-priv fn connect_server(move child: std.sys.IoChild, server_name: str) -> Vec<mcp.Tool> needs { std.sys.Process } fails { mcp.Error, jsonrpc.Error, std.sys.IoError } {
-    defer child.abort()
+pub fn connect_all_pool(config: McpConfig) -> McpPool needs { std.sys.Process } fails { mcp.Error, jsonrpc.Error, std.sys.IoError } {
+    let pool: McpPool = McpPool { handles: [], connections: [] }
+    let keys: [str] = config.servers.keys_view()
+    let i: u64 = 0u64
+    loop {
+        if i >= keys.len() { break () }
+        let name: str = keys[i]
+        let scfg: McpServerConfig = match config.servers.get_cloned_str(name) { .Some(s) => s, .None => { i = i + 1u64; continue () } }
+        let argv: Vec<str> = [scfg.command]
+        for a in scfg.args { argv.push(a.clone()) }
+        let cmd: std.sys.Command = std.sys.argv_command(argv)
+        std.sys.in_dir(mut cmd, scfg.cwd)
+        if !scfg.env.is_empty() {
+            let env_vec: Vec<str> = []
+            for (k, v) in scfg.env.entries() { env_vec.push("${k}=${v}") }
+            cmd.env = .Some(env_vec)
+        }
+        let opts: std.sys.SpawnOptions = std.sys.SpawnOptions.piped()
+        let child: std.sys.IoChild = try { std.sys.spawn_io(cmd, opts)? } catch { e => { return pool } }
+        let conn: McpConnection = try { connect_server(child, name.clone())? } catch { e => { return pool } }
+        for t in conn.tools.clone() {
+            pool.handles.push(McpToolHandle {
+                server: name.clone()
+                tool_name: t.name.clone()
+                input_schema: t.input_schema.clone()
+            })
+        }
+        pool.connections.push(conn)
+        i = i + 1u64
+    }
+    pool
+}
+
+priv fn connect_server(move child: std.sys.IoChild, move server_name: str) -> McpConnection needs { std.sys.Process } fails { mcp.Error, jsonrpc.Error, std.sys.IoError } {
     let client: jsonrpc.Client = jsonrpc.Client.new()
 
     let params = InitParams {
-        protocolVersion: "2025-11-25",
-        capabilities: InitCapabilities {},
-        clientInfo: InitClientInfo { name: "blood-code", version: "0.1.0" },
+        protocolVersion: "2025-11-25"
+        capabilities: InitCapabilities {}
+        clientInfo: InitClientInfo { name: "blood-code", version: "0.1.0" }
     }
     let req_buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(256)
-    let init_id: jsonrpc.Id = try { client.call_into("initialize", params, mut req_buf)? } catch { e => fail e }
-    child.write_all(req_buf.view_of())?
+    let init_id: jsonrpc.Id = try { client.call_into("initialize", params, mut req_buf)? } catch { e => { child.abort(); fail e } }
+    try { child.write_all(req_buf.view_of())? } catch { e => { child.abort(); fail e } }
     let newline: [u8] = [10u8]
-    child.write_all(newline)?
+    try { child.write_all(newline)? } catch { e => { child.abort(); fail e } }
 
     let line_buf: std.bytes.Bytes = std.bytes.Bytes.new()
-    let init_result: jsonrpc.Response = try { wait_for_id(init_id, mut client, mut child, mut line_buf)? } catch { e => fail e }
-    let _ = init_result.decode_result<std.json.Value>()?
+    let init_result: jsonrpc.Response = try { wait_for_id(init_id, mut client, mut child, mut line_buf)? } catch { e => { child.abort(); fail e } }
+    try { init_result.decode_result<std.json.Value>()? } catch { e => { child.abort(); fail e } }
 
     let note: str = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"
     let note_bytes: std.bytes.Bytes = std.bytes.Bytes.new()
     note_bytes.push_str(note)
-    child.write_all(note_bytes.view_of())?
-    child.write_all(newline)?
+    try { child.write_all(note_bytes.view_of())? } catch { e => { child.abort(); fail e } }
+    try { child.write_all(newline)? } catch { e => { child.abort(); fail e } }
 
     let req_buf2: std.bytes.Bytes = std.bytes.Bytes.with_capacity(128)
-    let list_id: jsonrpc.Id = try { client.call_no_params_into("tools/list", mut req_buf2)? } catch { e => fail e }
-    child.write_all(req_buf2.view_of())?
-    child.write_all(newline)?
+    let list_id: jsonrpc.Id = try { client.call_no_params_into("tools/list", mut req_buf2)? } catch { e => { child.abort(); fail e } }
+    try { child.write_all(req_buf2.view_of())? } catch { e => { child.abort(); fail e } }
+    try { child.write_all(newline)? } catch { e => { child.abort(); fail e } }
 
     let line_buf2: std.bytes.Bytes = std.bytes.Bytes.new()
-    let list_resp: jsonrpc.Response = try { wait_for_id(list_id, mut client, mut child, mut line_buf2)? } catch { e => fail e }
-    let result: ToolListResult = list_resp.decode_result<ToolListResult>()?
+    let list_resp: jsonrpc.Response = try { wait_for_id(list_id, mut client, mut child, mut line_buf2)? } catch { e => { child.abort(); fail e } }
+    let result: ToolListResult = try { list_resp.decode_result<ToolListResult>()? } catch { e => { child.abort(); fail e } }
     let tools: Vec<mcp.Tool> = []
     for tj in result.tools {
-        let schema: mcp.Schema = mcp.Schema.parse(tj.input_schema)?
+        let schema: mcp.Schema = try { mcp.Schema.parse(tj.input_schema)? } catch { e => { child.abort(); fail e } }
         tools.push(mcp.Tool.new(tj.name.clone(), tj.description.clone() ?? "", schema))
     }
 
-    tools
+    McpConnection { server: server_name, child: child, client: client, line_buf: line_buf2, tools: tools }
 }
 
 priv fn wait_for_id(expected_id: jsonrpc.Id, mut client: jsonrpc.Client, mut child: std.sys.IoChild, mut line_buf: std.bytes.Bytes) -> jsonrpc.Response fails { jsonrpc.Error, std.sys.IoError } {
@@ -178,24 +234,72 @@ pub fn mcp_tool_specs(handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
     for h in handles {
         let full_name: str = "mcp__${h.server}__${h.tool_name}"
         specs.push(ToolSpec {
-            name: full_name,
-            description: "MCP tool ${h.tool_name} from server ${h.server}",
-            schema: "{\"type\":\"object\",\"additionalProperties\":true}",
+            name: full_name
+            description: "MCP tool ${h.tool_name} from server ${h.server}"
+            schema: "{\"type\":\"object\",\"additionalProperties\":true}"
         })
     }
     specs
 }
 
-pub fn mcp_call(handles: Vec<McpToolHandle>, name: str, input: str) -> str fails { ToolError } {
-    for h in handles {
+pub fn mcp_call(move pool: McpPool, name: str, input: str) -> (str, McpPool) needs { std.sys.Process } fails { ToolError } {
+    let server_name: str = ""
+    let tool_name: str = ""
+    let found: bool = false
+    for h in mut pool.handles {
         let full_name: str = "mcp__${h.server}__${h.tool_name}"
         if full_name == name {
-            return call_mcp_tool(h.server, h.tool_name, input)?
+            server_name = h.server.clone()
+            tool_name = h.tool_name.clone()
+            found = true
+            break ()
         }
     }
-    fail ToolError { detail: "MCP tool not found: $name" }
+    if !found { drop_pool(move pool); fail ToolError { detail: "MCP tool not found: $name" } }
+    let conn_idx: u64 = 0u64
+    let ci: u64 = 0u64
+    let found_conn: bool = false
+    for c in mut pool.connections {
+        if c.server == server_name { ci = conn_idx; found_conn = true; break () }
+        conn_idx = conn_idx + 1u64
+    }
+    if !found_conn { drop_pool(move pool); fail ToolError { detail: "MCP server not connected: $server_name" } }
+    let conn: McpConnection = try { pool.connections.swap_remove(ci)? } catch { _ => { drop_pool(move pool); fail ToolError { detail: "MCP server not connected: $server_name" } } }
+    let (result, conn2) = try { call_on_conn(conn, tool_name, input)? } catch {
+        ToolError { detail } => { drop_pool(move pool); fail ToolError { detail: detail } }
+    }
+    pool.connections.push(conn2)
+    (result, pool)
 }
 
-priv fn call_mcp_tool(server: str, tool_name: str, input: str) -> str fails { ToolError } {
-    fail ToolError { detail: "mcp_call not fully implemented in v1; needs persistent child pool" }
+priv fn call_on_conn(move conn: McpConnection, move tool_name: str, input: str) -> (str, McpConnection) needs { std.sys.Process } fails { ToolError } {
+    let args_json: std.json.Value = try { std.json.decode<std.json.Value>(input)? } catch { _ => std.json.Value.Null }
+    let call_params = CallToolParams {
+        name: tool_name
+        arguments: args_json
+    }
+    let req_buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(512)
+    let call_id: jsonrpc.Id = try { conn.client.call_into("tools/call", call_params, mut req_buf)? } catch { e => { conn.child.abort(); fail ToolError { detail: "mcp call encode failed" } } }
+    try { conn.child.write_all(req_buf.view_of())? } catch { e => { conn.child.abort(); fail ToolError { detail: "mcp call write failed" } } }
+    let newline: [u8] = [10u8]
+    try { conn.child.write_all(newline)? } catch { e => { conn.child.abort(); fail ToolError { detail: "mcp call write newline failed" } } }
+    let resp: jsonrpc.Response = try { wait_for_id(call_id, mut conn.client, mut conn.child, mut conn.line_buf)? } catch { e => { conn.child.abort(); fail ToolError { detail: "mcp call read failed" } } }
+    let call_result: CallToolResult = try { resp.decode_result<CallToolResult>()? } catch { e => { conn.child.abort(); fail ToolError { detail: "mcp call decode failed" } } }
+    let content: str = call_result.content
+    if call_result.is_error { conn.child.abort(); fail ToolError { detail: content } }
+    (content, conn)
+}
+
+@std.Json(rename_all: "camelCase")
+@derive(std.Json)
+priv struct CallToolParams {
+    pub name: str
+    pub arguments: std.json.Value
+}
+
+@std.Json(rename_all: "camelCase")
+@derive(std.Json)
+priv struct CallToolResult {
+    pub content: str
+    pub is_error: bool = false
 }
