@@ -31,7 +31,19 @@ pub fn translate_anthropic(mut st: AnthropicState, ev: http.SseEvent) -> Vec<age
             out.push(agent.LlmEvent.MessageStart)
             match opt_field(c, "message") {
                 .Some(m) => match opt_field(m, "usage") {
-                    .Some(u) => out.push(agent.LlmEvent.Usage { input: cursor_u64(u, "input_tokens"), output: cursor_u64(u, "output_tokens") })
+                    .Some(u) => {
+                        let input: u64 = cursor_u64(u, "input_tokens")
+                        let output: u64 = cursor_u64(u, "output_tokens")
+                        let reasoning: u64 = 0u64
+                        match opt_field(u, "output_tokens_details") {
+                            .Some(d) => {
+                                let rt: u64 = cursor_u64(d, "thinking_tokens")
+                                if rt != 0u64 { reasoning = rt }
+                            }
+                            .None => {}
+                        }
+                        out.push(agent.LlmEvent.Usage { input, output, reasoning })
+                    }
                     .None => {}
                 }
                 .None => {}
@@ -122,17 +134,9 @@ pub fn build_request_anthropic(req: agent.TurnRequest) -> str {
     std.json.push_str(mut out, req.model)
     out.push_str(",\"max_tokens\":8192,\"stream\":true")
     if req.effort != "" {
-        out.push_str(",\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":")
-        let budget: u64 = match req.effort {
-            "low" => 1024u64,
-            "medium" => 8192u64,
-            "high" => 32768u64,
-            _ => 8192u64,
-        }
-        let sb: std.text.Builder = std.text.Builder.new()
-        std.text.Builder.push_u64(mut sb, budget)
-        let budget_str: str = std.text.Builder.finish(move sb)
-        out.push_str(budget_str)
+        out.push_str(",\"thinking\":{\"type\":\"adaptive\"}")
+        out.push_str(",\"output_config\":{\"effort\":")
+        std.json.push_str(mut out, req.effort)
         out.push_str("}")
     }
     if req.system != "" {
@@ -245,6 +249,7 @@ pub layer Anthropic(config: AnthropicConfig): agent.Provider
         let stop_reason: str = ""
         let in_tok: u64 = 0u64
         let out_tok: u64 = 0u64
+        let reasoning_tok: u64 = 0u64
         let cont: bool = true
         loop {
             let step: Option<http.SseEvent> = try { http.HttpStream.next_sse(mut s, mut parser)? } catch { _ => Option.None }
@@ -259,7 +264,7 @@ pub layer Anthropic(config: AnthropicConfig): agent.Provider
                             agent.LlmEvent.ToolUseStart { id, name } => starts.push(agent.CallStart { id: id.clone(), name: name.clone() })
                             agent.LlmEvent.ToolInputJson { id, partial } => pairs.push(agent.PartialPair { id: id.clone(), text: partial.clone() })
                             agent.LlmEvent.MessageDelta { stop_reason: sr } => stop_reason = sr.clone()
-                            agent.LlmEvent.Usage { input, output } => { in_tok = input; out_tok = output }
+                            agent.LlmEvent.Usage { input, output, reasoning } => { in_tok = input; out_tok = output; reasoning_tok = reasoning }
                             _ => {}
                         }
                         if !on_event(e) { cont = false; break () }
@@ -269,6 +274,6 @@ pub layer Anthropic(config: AnthropicConfig): agent.Provider
             }
         }
         if !cont { http.HttpStream.abort(mut s) }
-        agent.TurnResult { text: std.text.join(text_parts, ""), reasoning: std.text.join(reasoning_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
+        agent.TurnResult { text: std.text.join(text_parts, ""), reasoning: std.text.join(reasoning_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok, reasoning_tokens: reasoning_tok }
     }
 }

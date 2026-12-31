@@ -8,7 +8,7 @@ pub enum LlmEvent {
     ToolInputJson { id: str, partial: str },
     ToolUseStop { id: str },
     MessageDelta { stop_reason: str },
-    Usage { input: u64, output: u64 },
+    Usage { input: u64, output: u64, reasoning: u64 },
     MessageStop,
     Error { message: str },
 }
@@ -25,7 +25,7 @@ pub struct ToolSpec { pub name: str, pub description: str, pub schema: str }
 
 pub struct TurnRequest { pub model: str, pub system: str, pub messages: Vec<Msg>, pub tools: Vec<ToolSpec>, pub session_id: str, pub session_dir: str, pub cwd: str, pub permission_mode: str, pub effort: str }
 
-pub struct TurnResult { pub text: str, pub reasoning: str, pub calls: Vec<ToolCall>, pub stop_reason: str, pub input_tokens: u64, pub output_tokens: u64 }
+pub struct TurnResult { pub text: str, pub reasoning: str, pub calls: Vec<ToolCall>, pub stop_reason: str, pub input_tokens: u64, pub output_tokens: u64, pub reasoning_tokens: u64 }
 
 pub enum ProviderError {
     NoKey { provider: str },

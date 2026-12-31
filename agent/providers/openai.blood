@@ -73,6 +73,19 @@ pub fn translate_openai(mut st: OpenAiState, ev: http.SseEvent) -> Vec<agent.Llm
             }
             let fr: str = cursor_str(choice, "finish_reason")
             if fr != "" { out.push(agent.LlmEvent.MessageDelta { stop_reason: fr }) }
+            match opt_field(c, "usage") {
+                .Some(u) => {
+                    let input: u64 = cursor_u64(u, "prompt_tokens")
+                    let output: u64 = cursor_u64(u, "completion_tokens")
+                    let reasoning: u64 = 0u64
+                    match opt_field(u, "completion_tokens_details") {
+                        .Some(d) => { let rt: u64 = cursor_u64(d, "reasoning_tokens"); if rt != 0u64 { reasoning = rt } }
+                        .None => {}
+                    }
+                    out.push(agent.LlmEvent.Usage { input, output, reasoning })
+                }
+                .None => {}
+            }
         }
         .None => {}
     }
@@ -153,6 +166,7 @@ pub layer OpenAi(config: OpenAiConfig): agent.Provider
         let stop_reason: str = ""
         let in_tok: u64 = 0u64
         let out_tok: u64 = 0u64
+        let reasoning_tok: u64 = 0u64
         let cont: bool = true
         loop {
             let step: Option<http.SseEvent> = try { http.HttpStream.next_sse(mut s, mut parser)? } catch { _ => Option.None }
@@ -167,7 +181,7 @@ pub layer OpenAi(config: OpenAiConfig): agent.Provider
                             agent.LlmEvent.ToolUseStart { id, name } => starts.push(agent.CallStart { id: id.clone(), name: name.clone() })
                             agent.LlmEvent.ToolInputJson { id, partial } => pairs.push(agent.PartialPair { id: id.clone(), text: partial.clone() })
                             agent.LlmEvent.MessageDelta { stop_reason: sr } => stop_reason = sr.clone()
-                            agent.LlmEvent.Usage { input, output } => { in_tok = input; out_tok = output }
+                            agent.LlmEvent.Usage { input, output, reasoning } => { in_tok = input; out_tok = output; reasoning_tok = reasoning }
                             _ => {}
                         }
                         if !on_event(e) { cont = false; break () }
@@ -177,10 +191,9 @@ pub layer OpenAi(config: OpenAiConfig): agent.Provider
             }
         }
         if !cont { http.HttpStream.abort(mut s) }
-        agent.TurnResult { text: std.text.join(text_parts, ""), reasoning: std.text.join(reasoning_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
+        agent.TurnResult { text: std.text.join(text_parts, ""), reasoning: std.text.join(reasoning_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok, reasoning_tokens: reasoning_tok }
     }
 }
-
 priv fn build_messages_openai(mut out: std.bytes.Bytes, msgs: Vec<agent.Msg>, first_in: bool) {
     let first: bool = first_in
     for m in msgs {

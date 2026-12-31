@@ -9,6 +9,7 @@ pub enum TuiMsg {
 pub enum AgentCmd {
     Run { text: str },
     Stop,
+    SetModel { model: str },
 }
 
 @derive(std.Copy, std.Eq)
@@ -104,13 +105,14 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
             let history: Vec<agent.Msg> = req.messages.clone()
+            let current_model: str = req.model.clone()
             loop {
                 let cmd = try { std.sync.Channel.recv(agent_cmd_ch)? } catch { std.sync.ChannelClosed { .. } => { break () } }
                 match cmd {
                     AgentCmd.Run { text } => {
                         history.push(agent.Msg.User { text: text.clone() })
                         let req_clone = agent.TurnRequest {
-                            model: req.model.clone()
+                            model: current_model.clone()
                             system: req.system.clone()
                             messages: history.clone()
                             tools: req.tools.clone()
@@ -135,6 +137,9 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                         history = outcome.history
                         let _ = std.sync.Channel.try_send(inbox, TuiMsg.LlmEvent { event: agent.LlmEvent.MessageDelta { stop_reason: "end_turn" } })
                         let _ = waker.wake()
+                    }
+                    AgentCmd.SetModel { model } => {
+                        current_model = model.clone()
                     }
                     AgentCmd.Stop => { break () }
                 }
@@ -363,9 +368,10 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                     }
                     .Redraw
                 }
-                agent.LlmEvent.Usage { input, output } => {
+                agent.LlmEvent.Usage { input, output, reasoning } => {
                     s.input_tokens = s.input_tokens + input
                     s.output_tokens = s.output_tokens + output
+                    s.reasoning_tokens = s.reasoning_tokens + reasoning
                     s.cost_estimate = estimate_cost(s.model_name, s.input_tokens, s.output_tokens, s.reasoning_tokens)
                     .Redraw
                 }
@@ -577,6 +583,7 @@ fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync
             if name != "" {
                 let name_owned = name.clone()
                 s.model_name = name_owned.clone()
+                let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.SetModel { model: name_owned.clone() })
                 let msg = "Model set to: "
                 std.text.push(mut msg, name_owned)
                 if effort != "" {

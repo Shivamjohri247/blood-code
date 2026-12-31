@@ -655,3 +655,61 @@ test "on_key_tui cycles permission mode on shift tab" {
         std.sync.Channel.release(move tui_inbox_ch)
     }
 }
+
+test "model slash command sends SetModel to agent task" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        input_state.set_text("/model gpt-4o")
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+        session_id: ""
+        session_dir: ""
+        cwd: ""
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let ev = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        assert action == tui.Action.Redraw
+        assert state.input_state.text() == ""
+        assert state.model_name == "gpt-4o"
+        let cmd_res: std.Result<AgentCmd, std.sync.TryRecvError> = std.sync.Channel.try_recv(agent_cmd_ch)
+        match cmd_res {
+            std.Result.Ok { value } => match value {
+                AgentCmd.SetModel { model } => { assert model == "gpt-4o" }
+                _ => { assert false }
+            },
+            std.Result.Err { .. } => { assert false }
+        }
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+    }
+}
