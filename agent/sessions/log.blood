@@ -63,10 +63,11 @@ pub fn current_git_branch(cwd: str) -> str needs { std.sys.Process } {
 }
 
 pub fn session_meta(lines: Vec<SessionLine>) -> Option<SessionLine> {
+    let last: Option<SessionLine> = .None
     for l in lines {
-        if l.kind == SessionLineKind.Meta { return .Some(l.clone()) }
+        if l.kind == SessionLineKind.Meta { last = .Some(l.clone()) }
     }
-    .None
+    last
 }
 
 pub fn session_dir(id: str) -> str needs { std.sys.Env } {
