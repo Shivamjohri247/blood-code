@@ -1,6 +1,6 @@
 # Contributing to blood-code
 
-Build with the pinned Blood 0.0.27 toolchain (see the SDKROOT pin at the top of PLAN.md):
+Build with the pinned Blood 0.0.27 toolchain (see the SDKROOT pin at the top of docs/PLAN.md):
 
     make build   # blood build blood_code.main -o target/blood-code
     make test    # blood test
@@ -10,4 +10,4 @@ Build with the pinned Blood 0.0.27 toolchain (see the SDKROOT pin at the top of 
 Commit messages use conventional-commit style (`feat:`, `fix:`, `chore:`, ...).
 No AI-attribution trailer of any kind (no attribution trailer, no generated-by line).
 
-Product spec: `SPEC.md`. Implementation plan: `PLAN.md`.
+Product spec: `docs/SPEC.md`. Implementation plan: `docs/PLAN.md`.

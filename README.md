@@ -4,12 +4,12 @@
 
 **A terminal coding agent, written in Blood.**
 
-[Repository](https://github.com/Shivamjohri247/blood-code) · [Get started](#get-started) · [SPEC](SPEC.md) · [Issues](https://github.com/Shivamjohri247/blood-code/issues)
+[Repository](https://github.com/Shivamjohri247/blood-code) · [Get started](#get-started) · [SPEC](docs/SPEC.md) · [Issues](https://github.com/Shivamjohri247/blood-code/issues)
 
 </div>
 
 > [!NOTE]
-> blood-code is pre-release (0.1.0, unreleased) and targets the Blood 0.0.27 toolchain. See `SPEC.md` for the product spec and `PLAN.md` for the implementation plan.
+> blood-code is pre-release (0.1.0, unreleased) and targets the Blood 0.0.27 toolchain. See `docs/SPEC.md` for the product spec and `docs/PLAN.md` for the implementation plan.
 
 blood-code is a daily-driver terminal coding agent. It is a native binary with no JavaScript runtime, and it talks to Anthropic and any OpenAI-compatible provider (OpenRouter, NVIDIA NAPI, Ollama, vLLM). It keeps a normalized internal event stream, so the agent loop is provider-agnostic: adding a provider is one adapter file.
 
@@ -94,9 +94,8 @@ One stage ships in v1: plain ANSI streaming output (the permanent renderer; ther
 |---|---|
 | `agent/` | Library package (no main): loop, events, providers, tools, sessions |
 | `blood-code/` | CLI app package: `blood_code.main` entry, arg parsing, wiring, renderers |
-| `docs/` | Tool-authoring guide (`docs/tools.md`) |
-| `workspace.blood` | Two-member workspace (`agent`, `blood-code`), toolchain pin `0.0.27` |
-| `SPEC.md` / `PLAN.md` | Product spec and implementation plan |
+| `docs/` | Tool-authoring guide (`docs/tools.md`), spec (`docs/SPEC.md`), plan (`docs/PLAN.md`), lessons (`docs/LESSONS.md`) |
+| `workspace.blood` | Four-member workspace (`agent`, `blood-code`, `perf`, `perf/light`), toolchain pin `0.0.27` |
 
 ## Issues and license
 

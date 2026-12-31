@@ -32,7 +32,7 @@ Anything in this repository. The parts that matter most:
 
 ## Cryptography and TLS
 
-These are early pre-alpha and nobody independent has audited them: `pkg/tls`, `pkg/tls/io` and `pkg/http/tls`, reached here through the provider adapters. Their APIs will change. `SPEC.md` §14 records this as a known ceiling for the personal-harness threat model; it is to be revisited before any distribution.
+These are early pre-alpha and nobody independent has audited them: `pkg/tls`, `pkg/tls/io` and `pkg/http/tls`, reached here through the provider adapters. Their APIs will change. `docs/SPEC.md` §14 records this as a known ceiling for the personal-harness threat model; it is to be revisited before any distribution.
 
 For a production deployment, terminate TLS in front of blood-code with an audited proxy, or point it at a local provider (Ollama, vLLM) over loopback.
 
