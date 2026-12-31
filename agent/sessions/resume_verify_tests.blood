@@ -7,7 +7,7 @@ test "e2e: append_meta creates fresh dir and continue_id resumes it" {
         let sessions_root: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "sessions")
         let id: str = "999"
         let dir: str = std.path.join_in(std.path.host_flavor(), sessions_root, id)
-        append_meta(dir, id, "model-x", "/tmp/sess_resume_verify")?
+        append_meta(dir, id, "model-x", "/tmp/sess_resume_verify", "", "", "", "")?
         let path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
         let lines: Vec<SessionLine> = read_session(path)
         assert lines.len() == 1u64

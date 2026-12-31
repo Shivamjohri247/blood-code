@@ -88,7 +88,8 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
         let h: Vec<agent.Msg> = session_to_msgs(agent.read_session(path))
         if h.len() == 0u64 { [agent.Msg.User { text: prompt.clone() }] } else { h }
     } else {
-        try { agent.append_meta(session_dir, session_id.clone(), resolved.model.clone(), cwd.clone())? } catch { _ => () }
+        let git_branch: str = agent.current_git_branch(cwd)
+        try { agent.append_meta(session_dir, session_id.clone(), resolved.model.clone(), cwd.clone(), "auto", git_branch, cwd.clone(), session_id.clone())? } catch { _ => () }
         [agent.Msg.User { text: prompt.clone() }]
     }
 

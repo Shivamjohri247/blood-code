@@ -14,6 +14,10 @@ pub struct SessionLine {
     pub is_error: bool = false,
     pub model: str = "",
     pub cwd: str = "",
+    pub mode: str = "",
+    pub git_branch: str = "",
+    pub worktree: str = "",
+    pub name: str = "",
 }
 
 @derive(std.Json)
@@ -25,11 +29,15 @@ pub struct MetaLine {
     pub content: str = "session",
     pub model: str,
     pub cwd: str,
+    pub mode: str = "",
+    pub git_branch: str = "",
+    pub worktree: str = "",
+    pub name: str = "",
 }
 
-pub fn append_meta(dir: str, move id: str, move model: str, move cwd: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+pub fn append_meta(dir: str, move id: str, move model: str, move cwd: str, move mode: str, move git_branch: str, move worktree: str, move name: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all(dir)?
-    let line: MetaLine = MetaLine { id: id, ts_ns: std.time.wall_ns().to_u64(), model: model, cwd: cwd }
+    let line: MetaLine = MetaLine { id: id, ts_ns: std.time.wall_ns().to_u64(), model: model, cwd: cwd, mode: mode, git_branch: git_branch, worktree: worktree, name: name }
     let path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
     let fd: std.os.Fd = std.sys.Fs.open(path, std.sys.OpenHow.Append)?
     defer std.sys.Fs.close(move fd)?
@@ -42,6 +50,23 @@ pub fn append_meta(dir: str, move id: str, move model: str, move cwd: str) needs
 
 pub fn session_id() -> str needs { std.sys.Clock } {
     "${std.time.wall_ns().to_u64()}"
+}
+
+pub fn current_git_branch(cwd: str) -> str needs { std.sys.Process } {
+    let cmd: std.sys.Command = std.sys.command("git")
+    std.sys.arg(mut cmd, "rev-parse")
+    std.sys.arg(mut cmd, "--abbrev-ref")
+    std.sys.arg(mut cmd, "HEAD")
+    let out: std.sys.Output = try { std.sys.Process.run(cmd)? } catch { _ => return "" }
+    if out.stdout == "" { return "" }
+    std.text.trim(out.stdout)
+}
+
+pub fn session_meta(lines: Vec<SessionLine>) -> Option<SessionLine> {
+    for l in lines {
+        if l.kind == SessionLineKind.Meta { return .Some(l.clone()) }
+    }
+    .None
 }
 
 pub fn session_dir(id: str) -> str needs { std.sys.Env } {

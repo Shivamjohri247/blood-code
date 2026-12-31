@@ -57,3 +57,58 @@ test "continue_id returns 0 when no sessions exist for cwd" {
         assert r == "0"
     }
 }
+
+test "meta line carries mode git branch worktree and name" {
+    provide { std.sys.MemFs(), std.sys.Clock.Live, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp")
+        let id: str = session_id()
+        let dir: str = session_dir(id)
+        let line: SessionLine = SessionLine { kind: SessionLineKind.Meta, id: id.clone(), ts_ns: 0u64, role: "meta", content: "session", model: "m", cwd: "/tmp", mode: "plan", git_branch: "feature-x", worktree: "/tmp/wt", name: "sess-1" }
+        append_msg(dir, id, line)?
+        let session_path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
+        let lines: Vec<SessionLine> = read_session(session_path)
+        assert lines.len() == 1u64
+        match lines[0] { SessionLine { mode, git_branch, worktree, name, .. } => { assert mode == "plan"; assert git_branch == "feature-x"; assert worktree == "/tmp/wt"; assert name == "sess-1" } }
+    }
+}
+
+test "session_meta finds the meta line and exposes session state" {
+    let lines: Vec<SessionLine> = [
+        SessionLine { kind: SessionLineKind.Message, id: "1", ts_ns: 0u64, role: "user", content: "hi", model: "m", cwd: "/tmp" },
+        SessionLine { kind: SessionLineKind.Meta, id: "1", ts_ns: 0u64, role: "meta", content: "session", model: "m", cwd: "/tmp", mode: "auto", git_branch: "main", worktree: "/tmp", name: "s1" },
+    ]
+    let m: Option<SessionLine> = session_meta(lines)
+    match m {
+        .Some(meta) => { assert meta.mode == "auto"; assert meta.git_branch == "main"; assert meta.worktree == "/tmp"; assert meta.name == "s1" }
+        .None => { assert false }
+    }
+}
+
+test "session_meta returns None when no meta line" {
+    let lines: Vec<SessionLine> = [
+        SessionLine { kind: SessionLineKind.Message, id: "1", ts_ns: 0u64, role: "user", content: "hi", model: "m", cwd: "/tmp" },
+    ]
+    let m: Option<SessionLine> = session_meta(lines)
+    match m {
+        .None => {}
+        .Some(_) => { assert false }
+    }
+}
+
+test "resumed session restores mode git worktree" {
+    provide { std.sys.MemFs(), std.sys.Clock.Live, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp")
+        let id: str = session_id()
+        let dir: str = session_dir(id)
+        append_msg_with(dir, agent.AppendMsg { id: id.clone(), role: "user", content: "hello", model: "m", cwd: "/tmp" })?
+        let meta: SessionLine = SessionLine { kind: SessionLineKind.Meta, id: id.clone(), ts_ns: 0u64, role: "meta", content: "session", model: "m", cwd: "/tmp", mode: "plan", git_branch: "feature-x", worktree: "/tmp/wt", name: "sess-1" }
+        append_msg(dir, id, meta)?
+        let session_path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
+        let lines: Vec<SessionLine> = read_session(session_path)
+        let m: Option<SessionLine> = session_meta(lines)
+        match m {
+            .Some(meta) => { assert meta.mode == "plan"; assert meta.git_branch == "feature-x"; assert meta.worktree == "/tmp/wt" }
+            .None => { assert false }
+        }
+    }
+}
