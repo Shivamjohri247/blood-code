@@ -78,7 +78,7 @@ Append-only JSONL per session (`~/.blood-code/sessions/<id>.jsonl`): messages, t
 
 ### Subagents
 
-Not yet implemented in v1 (slated for Phase 5): the `task` tool runs a nested agent loop as a scoped Blood task: its own history, its own tool subset (no recursive `task` by default), result joined back as the tool result. Cancellation propagates via a `CancelToken`. Deterministic task scheduling keeps races reproducible in tests.
+Subagents ship in Phase 6. The `task` tool (and `/task` slash command in the TUI) runs a nested agent loop as a scoped Blood task with its own history and tool subset (no recursive `task` by default). Result joins back as the tool result. Cancellation propagates via a `CancelToken`. Deterministic task scheduling keeps races reproducible in tests.
 
 ### MCP (stdio)
 
