@@ -72,3 +72,16 @@ test "render_markdown bold 391 no crash" {
     let r: str = render_markdown("**391**")
     assert std.text.contains(r, "391")
 }
+
+test "highlight_diff_line plain line dim styled" {
+    let r: str = highlight_line("no prefix here", "diff", default_style())
+    assert std.text.contains(r, "\u{1b}[2m")
+    assert std.text.contains(r, "no prefix here")
+    assert std.text.contains(r, "\u{1b}[0m")
+}
+
+test "render_diff_line plain line bare" {
+    let r: str = render_diff_line("no prefix here", default_style())
+    assert std.text.contains(r, "no prefix here")
+    assert !std.text.contains(r, "\u{1b}[2m")
+}
