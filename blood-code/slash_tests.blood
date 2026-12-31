@@ -1,0 +1,138 @@
+namespace blood_code
+
+test "slash parse is_slash identifies slash commands" {
+    let r1: bool = is_slash("/help")
+    let r2: bool = is_slash("/clear")
+    let r3: bool = is_slash("/model gpt")
+    let r4: bool = is_slash("/quit")
+    let r5: bool = is_slash("/cost")
+    let r6: bool = is_slash("/usage")
+    let r7: bool = !is_slash("help")
+    let r8: bool = !is_slash("")
+    let r9: bool = !is_slash("  /help")
+    assert(r1)
+    assert(r2)
+    assert(r3)
+    assert(r4)
+    assert(r5)
+    assert(r6)
+    assert(r7)
+    assert(r8)
+    assert(r9)
+}
+
+test "slash parse slash command parses help" {
+    let parsed: Option<SlashCommand> = parse_slash("/help")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "help"
+            let n2: bool = cmd.args.len() == 0u64
+            passed = n1 && n2
+        }
+        .None => {}
+    }
+    assert(passed)
+}
+
+test "slash parse slash command parses clear" {
+    let parsed: Option<SlashCommand> = parse_slash("/clear")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "clear"
+            let n2: bool = cmd.args.len() == 0u64
+            passed = n1 && n2
+        }
+        .None => {}
+    }
+    assert(passed)
+}
+
+test "slash parse slash command parses model with arg" {
+    let parsed: Option<SlashCommand> = parse_slash("/model gpt")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "model"
+            let n2: bool = cmd.args.len() == 1u64
+            let n3: bool = cmd.args[0] == "gpt"
+            passed = n1 && n2 && n3
+        }
+        .None => {}
+    }
+    assert(passed)
+}
+
+test "slash parse slash command parses quit" {
+    let parsed: Option<SlashCommand> = parse_slash("/quit")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "quit"
+            let n2: bool = cmd.args.len() == 0u64
+            passed = n1 && n2
+        }
+        .None => {}
+    }
+    assert(passed)
+}
+
+test "slash parse slash command parses cost" {
+    let parsed: Option<SlashCommand> = parse_slash("/cost")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "cost"
+            let n2: bool = cmd.args.len() == 0u64
+            passed = n1 && n2
+        }
+        .None => {}
+    }
+    assert(passed)
+}
+
+test "slash parse slash command parses usage" {
+    let parsed: Option<SlashCommand> = parse_slash("/usage")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "usage"
+            let n2: bool = cmd.args.len() == 0u64
+            passed = n1 && n2
+        }
+        .None => {}
+    }
+    assert(passed)
+}
+
+test "slash parse slash command handles quoted args" {
+    let parsed: Option<SlashCommand> = parse_slash("/model \"gpt-4\"")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "model"
+            let n2: bool = cmd.args.len() == 1u64
+            let n3: bool = cmd.args[0] == "gpt-4"
+            passed = n1 && n2 && n3
+        }
+        .None => {}
+    }
+    assert(passed)
+}
+
+test "slash parse slash command handles multiple args" {
+    let parsed: Option<SlashCommand> = parse_slash("/model gpt-4 high")
+    let passed: bool = false
+    match parsed {
+        .Some(cmd) => {
+            let n1: bool = cmd.name == "model"
+            let n2: bool = cmd.args.len() == 2u64
+            let n3: bool = cmd.args[0] == "gpt-4"
+            let n4: bool = cmd.args[1] == "high"
+            passed = n1 && n2 && n3 && n4
+        }
+        .None => {}
+    }
+    assert(passed)
+}

@@ -43,7 +43,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
     let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
     defer std.sync.Channel.release(move agent_cmd_ch)
 
-    let input_state = tui.TextInputState.single_line()
+    let input_state = tui.TextInputState.multiline()
     let state = TuiState {
         input_state
         messages: []
@@ -200,10 +200,21 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
             tui.InputAction.Submit => {
                 let text = s.input_state.text()
                 if text != "" && !s.is_agent_running {
-                    s.messages.push(Message { role: .User, content: text.clone(), is_streaming: false })
-                    s.input_state.clear()
-                    s.is_agent_running = true
-                    let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text })
+                    if is_slash(text) {
+                        let parsed: Option<SlashCommand> = parse_slash(text)
+                        match parsed {
+                            .Some(cmd) => {
+                                let slash_action = dispatch_slash(cmd)
+                                handle_slash_action(mut s, slash_action, agent_cmd)
+                            }
+                            .None => {}
+                        }
+                    } else {
+                        s.messages.push(Message { role: .User, content: text.clone(), is_streaming: false })
+                        s.input_state.clear()
+                        s.is_agent_running = true
+                        let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text })
+                    }
                 }
                 return .Redraw
             }
@@ -229,4 +240,48 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
         }
     }
     .None
+}
+
+fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync.Channel<AgentCmd>) {
+    match action {
+        SlashAction.Help => {
+            s.messages.push(Message { role: .System, content: "Slash commands: /help, /clear, /model <name> [effort], /quit, /cost, /usage", is_streaming: false })
+        }
+        SlashAction.Clear => {
+            s.messages.clear()
+            s.reasoning_buf = ""
+        }
+        SlashAction.Model { name, effort } => {
+            if name != "" {
+                let name_owned = name.clone()
+                s.model_name = name_owned.clone()
+                let msg = "Model set to: "
+                std.text.push(mut msg, name_owned)
+                if effort != "" {
+                    std.text.push(mut msg, " (effort: ")
+                    std.text.push(mut msg, effort)
+                    std.text.push(mut msg, ")")
+                }
+                s.messages.push(Message { role: .System, content: msg, is_streaming: false })
+            } else {
+                s.messages.push(Message { role: .System, content: "Usage: /model <name> [effort]", is_streaming: false })
+            }
+        }
+        SlashAction.Quit => {
+            let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Stop)
+        }
+        SlashAction.Cost => {
+            s.messages.push(Message { role: .System, content: "Cost tracking not yet implemented", is_streaming: false })
+        }
+        SlashAction.Usage => {
+            s.messages.push(Message { role: .System, content: "Usage tracking not yet implemented", is_streaming: false })
+        }
+        SlashAction.Unknown { name } => {
+            let name_owned = name.clone()
+            let msg = "Unknown command: /"
+            std.text.push(mut msg, name_owned)
+            std.text.push(mut msg, ". Use /help")
+            s.messages.push(Message { role: .System, content: msg, is_streaming: false })
+        }
+    }
 }
