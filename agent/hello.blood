@@ -1,3 +1,0 @@
-namespace agent
-
-pub fn hello() -> str { "hi" }
