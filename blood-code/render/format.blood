@@ -398,7 +398,7 @@ fn highlight_line(line: str, lang: str, style: FormatStyle) -> str {
     } else if lang == "json" {
         highlight_json_line(line, style)
     } else if lang == "diff" {
-        highlight_diff_line(line, style)
+        render_diff_line(line, style)
     } else {
         let out: str = ""
         std.text.push(mut out, style.dim)
@@ -865,32 +865,6 @@ fn highlight_json_line(line: str, style: FormatStyle) -> str {
         i = i + 1u64
     }
 
-    out
-}
-
-fn highlight_diff_line(line: str, style: FormatStyle) -> str {
-    let out: str = ""
-    if line.starts_with("+") && !line.starts_with("+++") {
-        std.text.push(mut out, style.green)
-        std.text.push(mut out, line)
-        std.text.push(mut out, style.reset)
-    } else if line.starts_with("-") && !line.starts_with("---") {
-        std.text.push(mut out, style.red)
-        std.text.push(mut out, line)
-        std.text.push(mut out, style.reset)
-    } else if line.starts_with("@@") {
-        std.text.push(mut out, style.cyan)
-        std.text.push(mut out, line)
-        std.text.push(mut out, style.reset)
-    } else if line.starts_with("diff ") || line.starts_with("--- ") || line.starts_with("+++ ") {
-        std.text.push(mut out, style.dim)
-        std.text.push(mut out, line)
-        std.text.push(mut out, style.reset)
-    } else {
-        std.text.push(mut out, style.dim)
-        std.text.push(mut out, line)
-        std.text.push(mut out, style.reset)
-    }
     out
 }
 
