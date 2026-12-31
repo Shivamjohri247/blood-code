@@ -46,7 +46,7 @@ test "build_turn_request puts project context into TurnRequest.system" {
     }
 }
 
-test "build_turn_request system is empty when no project context exists" {
+test "build_turn_request uses default persona when no project context exists" {
     provide { std.sys.MemFs() } {
         std.sys.Fs.make_dir_all("/tmp/emptyproj")?
 
@@ -59,7 +59,8 @@ test "build_turn_request system is empty when no project context exists" {
             "/tmp/sessions/test-session",
             empty_handles,
         )
-        assert req.system == ""
+        assert req.system != ""
+        assert req.system.contains("blood-code")
     }
 }
 
@@ -82,7 +83,7 @@ test "turn_request wires project context into TurnRequest.system at call site" {
     }
 }
 
-test "turn_request system is empty when no project context exists" {
+test "turn_request uses default persona when no project context exists" {
     provide { std.sys.MemFs() } {
         std.sys.Fs.make_dir_all("/tmp/empty_wiring")?
 
@@ -95,7 +96,8 @@ test "turn_request system is empty when no project context exists" {
             "/tmp/sessions/test-session",
             empty_handles,
         )
-        assert req.system == ""
+        assert req.system != ""
+        assert req.system.contains("blood-code")
     }
 }
 

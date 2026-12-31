@@ -25,9 +25,10 @@ priv fn session_to_msgs(lines: Vec<agent.SessionLine>) -> Vec<agent.Msg> {
 
 pub fn build_turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>) -> agent.TurnRequest needs { std.sys.Fs } {
     let system_context: str = agent.load_project_context(cwd)
+    let system: str = if system_context == "" { agent.default_system_prompt() } else { system_context }
     agent.TurnRequest {
         model: model.clone(),
-        system: system_context,
+        system: system,
         messages: history.clone(),
         tools: agent.tool_specs(mcp_handles),
         session_id: session_id.clone(),

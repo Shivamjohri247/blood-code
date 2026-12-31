@@ -51,14 +51,16 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
+            let history: Vec<agent.Msg> = req.messages.clone()
             loop {
                 let cmd = try { std.sync.Channel.recv(agent_cmd_ch)? } catch { std.sync.ChannelClosed { .. } => { break () } }
                 match cmd {
                     AgentCmd.Run { text } => {
+                        history.push(agent.Msg.User { text: text.clone() })
                         let req_clone = agent.TurnRequest {
                             model: req.model.clone()
                             system: req.system.clone()
-                            messages: req.messages.clone()
+                            messages: history.clone()
                             tools: req.tools.clone()
                             session_id: req.session_id.clone()
                             session_dir: req.session_dir.clone()
@@ -66,7 +68,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                         }
                         let loop_cfg_clone = loop_cfg
                         let mcp_handles_clone = mcp_handles.clone()
-                        let _ = try {
+                        let outcome: agent.LoopOutcome = try {
                             agent.run_agent(req_clone, loop_cfg_clone, |ev: agent.LlmEvent| -> bool {
                                 match std.sync.Channel.try_send(inbox, TuiMsg.LlmEvent { event: ev.clone() }) {
                                     std.Result.Ok { .. } => { let _ = waker.wake(); true }
@@ -74,8 +76,9 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                                 }
                             }, mcp_handles_clone)?
                         } catch {
-                            _ => { let _ = waker.wake(); agent.LoopOutcome { history: [], turns: 0u64, stop_reason: "error" } }
+                            _ => { let _ = waker.wake(); agent.LoopOutcome { history: history.clone(), turns: 0u64, stop_reason: "error" } }
                         }
+                        history = outcome.history
                         let _ = std.sync.Channel.try_send(inbox, TuiMsg.LlmEvent { event: agent.LlmEvent.MessageDelta { stop_reason: "end_turn" } })
                         let _ = waker.wake()
                     }

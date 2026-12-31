@@ -30,6 +30,10 @@ pub fn translate_openai(mut st: OpenAiState, ev: http.SseEvent) -> Vec<agent.Llm
                         .Some(ct) => { let txt: str = try { ct.as_str()? } catch { std.json.Bad { .. } => "" }; if txt != "" { out.push(agent.LlmEvent.TextDelta { text: txt }) } }
                         .None => {}
                     }
+                    match opt_field(d, "reasoning_content") {
+                        .Some(ct) => { let txt: str = try { ct.as_str()? } catch { std.json.Bad { .. } => "" }; if txt != "" { out.push(agent.LlmEvent.TextDelta { text: txt }) } }
+                        .None => {}
+                    }
                     match opt_field(d, "tool_calls") {
                         .Some(tcs) => {
                             let tcs = tcs
