@@ -10,3 +10,32 @@ test "context loads AGENTS.md and CLAUDE.md from nested dirs" {
         assert r.contains("# claude")
     }
 }
+
+test "context returns non-empty when project memory files exist" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp/ctx_mem/proj")?
+        std.sys.write_text("/tmp/ctx_mem/proj/CLAUDE.md", "# blood-code memory")?
+        let r: str = load_project_context("/tmp/ctx_mem/proj")
+        assert r != ""
+        assert r.contains("blood-code memory")
+    }
+}
+
+test "context returns empty when no project memory files exist" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp/ctx_empty/proj")?
+        let r: str = load_project_context("/tmp/ctx_empty/proj")
+        assert r == ""
+    }
+}
+
+test "context inlines @path import" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp/ctx_import/base/sub")?
+        std.sys.Fs.make_dir_all("/tmp/ctx_import/base/deep")?
+        std.sys.write_text("/tmp/ctx_import/base/sub/inc.md", "INCLUDED CONTENT")?
+        std.sys.write_text("/tmp/ctx_import/base/CLAUDE.md", "root @sub/inc.md tail")?
+        let r: str = load_project_context("/tmp/ctx_import/base/deep")
+        assert r.contains("INCLUDED CONTENT")
+    }
+}

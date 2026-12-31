@@ -10,7 +10,11 @@ pub fn load_project_context(cwd: str) -> str needs { std.sys.Fs } {
             let exists: bool = try { std.sys.Fs.exists(f)? } catch { _ => false }
             if exists {
                 let text: str = try { std.sys.Fs.read_text(f)? } catch { _ => "" }
-                if text != "" { parts.push(text) }
+                if text != "" {
+                    let dir: str = try { std.path.parent_in(std.path.host_flavor(), f)? } catch { _ => cur.clone() }
+                    let resolved: str = resolve_imports(text, dir)
+                    if resolved != "" { parts.push(resolved) }
+                }
             }
         }
         let parent: str = try { std.path.parent_in(std.path.host_flavor(), cur)? } catch { _ => "" }
@@ -18,6 +22,76 @@ pub fn load_project_context(cwd: str) -> str needs { std.sys.Fs } {
         cur = parent
     }
     std.text.join(parts, "\n\n")
+}
+
+pub fn resolve_imports(text: str, base_dir: str) -> str needs { std.sys.Fs } {
+    resolve_imports_depth(text, base_dir, 0u64)
+}
+
+priv fn resolve_imports_depth(text: str, base_dir: str, depth: u64) -> str needs { std.sys.Fs } {
+    if depth >= 8u64 { return text.clone() }
+    let lines: Vec<str> = std.text.split(text, "\n")
+    let out: Vec<str> = []
+    for ln in lines {
+        out.push(resolve_line(ln, base_dir, depth))
+    }
+    std.text.join(out, "\n")
+}
+
+priv fn resolve_line(line: str, base_dir: str, depth: u64) -> str needs { std.sys.Fs } {
+    let out: str = ""
+    let i: u64 = 0u64
+    let n: u64 = std.text.len(line)
+    let flavor: std.path.PathFlavor = std.path.host_flavor()
+    loop {
+        if i >= n { break () }
+        let b: u8 = std.text.byte(line, i)
+        if b == 64u8 {
+            let j: u64 = i + 1u64
+            let k: u64 = j
+            loop {
+                if k >= n { break () }
+                let c: u8 = std.text.byte(line, k)
+                let ok: bool = is_path_char(c)
+                if !ok { break () }
+                k = k + 1u64
+            }
+            if k > j {
+                let path: str = ""
+                let p: u64 = j
+                loop {
+                    if p >= k { break () }
+                    let c: u8 = std.text.byte(line, p)
+                    if c < 128 { std.text.push_byte(mut path, c) }
+                    p = p + 1u64
+                }
+                let file_path: str = if std.path.is_abs_in(flavor, path) { path.clone() } else { std.path.join_in(flavor, base_dir, path) }
+                let exists: bool = try { std.sys.Fs.exists(file_path)? } catch { _ => false }
+                if exists {
+                    let file_text: str = try { std.sys.Fs.read_text(file_path)? } catch { _ => "" }
+                    let file_dir: str = try { std.path.parent_in(flavor, file_path)? } catch { _ => "" }
+                    let resolved: str = resolve_imports_depth(file_text, file_dir, depth + 1u64)
+                    std.text.push(mut out, resolved)
+                    i = k
+                    continue ()
+                }
+            }
+            std.text.push_byte(mut out, b)
+            i = i + 1u64
+            continue ()
+        }
+        if b < 128 { std.text.push_byte(mut out, b) }
+        i = i + 1u64
+    }
+    out
+}
+
+priv fn is_path_char(c: u8) -> bool {
+    if c >= 97u8 && c <= 122u8 { return true }
+    if c >= 65u8 && c <= 90u8 { return true }
+    if c >= 48u8 && c <= 57u8 { return true }
+    if c == 46u8 || c == 47u8 || c == 45u8 || c == 95u8 { return true }
+    false
 }
 
 pub fn default_system_prompt() -> str {
