@@ -212,3 +212,48 @@ test "resume path restores session meta mode git branch worktree name" {
         }
     }
 }
+test "resume path in main restores and exposes session meta fields" {
+    provide { std.sys.MemFs(), std.sys.Clock.Live, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp/test_resume_main")
+        let home: str = "/tmp/test_resume_main"
+        let sessions_root: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "sessions")
+        let id: str = "999"
+        let dir: str = std.path.join_in(std.path.host_flavor(), sessions_root, id)
+
+        agent.append_msg_with(dir, agent.AppendMsg { id: id.clone(), role: "user", content: "previous prompt", model: "m", cwd: "/tmp/test_resume_main" })?
+        let meta: agent.SessionLine = agent.SessionLine {
+            kind: agent.SessionLineKind.Meta,
+            id: id.clone(),
+            ts_ns: 0u64,
+            role: "meta",
+            content: "session",
+            model: "test-model",
+            cwd: "/tmp/test_resume_main",
+            mode: "plan",
+            git_branch: "feature-branch",
+            worktree: "/tmp/test_resume_main/wt",
+            name: "my-session"
+        }
+        agent.append_msg(dir, id, meta)?
+
+        let session_dir: str = dir.clone()
+        let path: str = std.path.join_in(std.path.host_flavor(), session_dir, "session.jsonl")
+        let lines: Vec<agent.SessionLine> = agent.read_session(path)
+        
+        let meta_restored: Option<agent.SessionLine> = agent.session_meta(lines.clone())
+        
+        match meta_restored {
+            .Some(m) => {
+                assert m.mode == "plan"
+                assert m.git_branch == "feature-branch"
+                assert m.worktree == "/tmp/test_resume_main/wt"
+                assert m.name == "my-session"
+            }
+            .None => { assert false }
+        }
+        
+        let history: Vec<agent.Msg> = session_to_msgs(lines)
+        assert history.len() == 1u64
+        match history[0] { agent.Msg.User { text } => assert text == "previous prompt", _ => { assert false } }
+    }
+}
