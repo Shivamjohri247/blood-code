@@ -62,7 +62,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
     let mcp_handles: Vec<agent.McpToolHandle> = try { agent.connect_all(mcp_cfg)? } catch { _ => { std.sys.Stdio.eprintln("mcp connect failed"); [] } }
 
     let prompt: str = cli.prompt
-    if prompt == "" {
+    if prompt == "" && cli.no_tui {
         let buf: std.bytes.Bytes = std.bytes.Bytes.new()
         loop {
             let n: u64 = try { std.sys.Stdio.read_in(mut buf)? } catch { _ => 0u64 }
