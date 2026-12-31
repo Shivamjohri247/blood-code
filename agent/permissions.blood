@@ -1,0 +1,72 @@
+namespace agent
+
+pub struct PermissionError { pub detail: str }
+
+@derive(std.Json)
+pub struct PermissionConfig {
+    pub default: str = "allow"
+    pub tools: std.json.Value = std.json.Value.Null
+    pub bash: BashPermissionConfig = BashPermissionConfig {}
+}
+
+@derive(std.Json)
+pub struct BashPermissionConfig {
+    pub allow: Vec<str> = []
+    pub deny: Vec<str> = ["rm -rf", "sudo rm", "mkfs", "dd if=", ":(){ :|:& };:"]
+}
+
+@derive(std.Copy)
+pub enum Decision { Allow, Deny, Ask }
+
+pub fn load_permissions(path: str) -> PermissionConfig needs { std.sys.Fs } {
+    let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
+    if !exists { return PermissionConfig {} }
+    let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+    let config: PermissionConfig = try { std.json.decode<PermissionConfig>(text)? } catch { _ => PermissionConfig {} }
+    config
+}
+
+pub fn decide_tool(name: str, input: str, config: PermissionConfig) -> Decision {
+    let tool_rules: std.json.Value = config.tools
+    if tool_rules.is_object() {
+        let rule: std.json.Value = try { tool_rules.get(name)? } catch { _ => std.json.Value.Null }
+        if rule.is_str() {
+            let decision_str: str = match rule.as_str() {
+                .Some(v) => v,
+                .None => "",
+            }
+            if decision_str == "allow" { return Decision.Allow }
+            if decision_str == "deny" { return Decision.Deny }
+            if decision_str == "ask" { return Decision.Ask }
+        }
+    }
+    if name == "bash" {
+        let script: str = extract_bash_command(input)
+        let bash_cfg: BashPermissionConfig = config.bash
+        for pattern in bash_cfg.deny {
+            if script.contains(pattern) { return Decision.Deny }
+        }
+        for pattern in bash_cfg.allow {
+            if script.contains(pattern) { return Decision.Allow }
+        }
+    }
+    if config.default == "allow" { return Decision.Allow }
+    Decision.Deny
+}
+
+priv fn extract_bash_command(input: str) -> str {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    match try { c.opt_field("command")? } catch { _ => .None } {
+        .Some(sub) => { let v: str = try { sub.as_str()? } catch { _ => "" }; v }
+        .None => ""
+    }
+}
+
+pub fn gate_tool(name: str, input: str, config: PermissionConfig) -> bool fails { PermissionError } {
+    let decision: Decision = decide_tool(name, input, config)
+    match decision {
+        Decision.Allow => true
+        Decision.Deny => { fail PermissionError { detail: "tool '$name' denied by permission config" } }
+        Decision.Ask => { fail PermissionError { detail: "tool '$name' requires confirmation (TUI confirm not yet implemented)" } }
+    }
+}
