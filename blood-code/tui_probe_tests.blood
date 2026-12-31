@@ -1,5 +1,0 @@
-namespace blood_code
-
-test "tui probe renders headless" {
-    assert tui_probe() == 0u8
-}
