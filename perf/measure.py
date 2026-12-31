@@ -1,53 +1,53 @@
 #!/usr/bin/env python3
-import subprocess, resource, time, sys, os, json
+import os, sys, time
 
-def run(argv, n=5):
-    times = []
-    rsses = []
+def measure(argv, n=5):
+    wall, rss = [], []
     for _ in range(n):
         t0 = time.perf_counter()
-        p = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pid = os.fork()
+        if pid == 0:
+            devnull = os.open(os.devnull, os.O_RDWR)
+            os.dup2(devnull, 0)
+            os.dup2(devnull, 1)
+            os.dup2(devnull, 2)
+            os.execv(argv[0], argv)
+        _, _, ru = os.wait4(pid, 0)
         dt = time.perf_counter() - t0
-        rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1e6  # MB
-        times.append(dt)
-        rsses.append(rss)
-    times.sort()
-    rsses.sort()
-    return times[len(times)//2], rsses[len(rsses)//2]
+        wall.append(dt)
+        rss_mb = ru.ru_maxrss / (1024 * 1024) if sys.platform == "darwin" else ru.ru_maxrss / 1024
+        rss.append(rss_mb)
+    wall.sort()
+    rss.sort()
+    return wall[len(wall) // 2], rss[len(rss) // 2]
 
-os.chdir('/Users/shivamjohri/workspace/code/open-source/new-work/blood-code-wt/perf')
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(root)
 
 results = {}
-results['perf_light'] = {}
-results['perf_light']['wall'], results['perf_light']['rss'] = run(['target/perf_light'])
-results['perf'] = {}
-results['perf']['wall'], results['perf']['rss'] = run(['target/perf'], 3)
-results['blood_code_help'] = {}
-results['blood_code_help']['wall'], results['blood_code_help']['rss'] = run(['target/blood-code', '--help'])
+results["perf_light"] = measure(["target/perf_light"])
+results["perf"] = measure(["target/perf"], 3)
+results["blood_code_help"] = measure(["target/blood-code", "--help"])
 
-# Thresholds (from BASELINE.md with 20% tolerance)
 THRESHOLDS = {
-    'perf_light': {'wall': 0.010, 'rss': 5.0},
-    'perf': {'wall': 1.0, 'rss': 8.0},
-    'blood_code_help': {'wall': 0.010, 'rss': 8.0},
+    "perf_light": (0.010, 5.0),
+    "perf": (1.0, 8.0),
+    "blood_code_help": (0.010, 8.0),
 }
 
 print("=== Perf Gate Results ===")
 failures = []
-for k, v in results.items():
-    t = THRESHOLDS[k]
-    wall_ok = v['wall'] <= t['wall']
-    rss_ok = v['rss'] <= t['rss']
-    status = "PASS" if (wall_ok and rss_ok) else "FAIL"
-    if not (wall_ok and rss_ok):
-        failures.append(f"{k}: wall={v['wall']:.3f}s (limit {t['wall']:.3f}s) rss={v['rss']:.2f}MB (limit {t['rss']:.2f}MB)")
-    print(f"{k}: wall={v['wall']:.3f}s rss={v['rss']:.2f}MB -> {status}")
+for k, (w, r) in results.items():
+    tw, tr = THRESHOLDS[k]
+    ok = w <= tw and r <= tr
+    if not ok:
+        failures.append(f"{k}: wall={w:.3f}s (limit {tw:.3f}s) rss={r:.2f}MB (limit {tr:.2f}MB)")
+    print(f"{k}: wall={w:.3f}s rss={r:.2f}MB -> {'PASS' if ok else 'FAIL'}")
 
 if failures:
     print("\nREGRESSION DETECTED:")
     for f in failures:
         print(f"  {f}")
     sys.exit(1)
-else:
-    print("\nAll gates passed.")
-    sys.exit(0)
+print("\nAll gates passed.")
+sys.exit(0)
