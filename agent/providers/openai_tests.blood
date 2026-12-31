@@ -70,13 +70,21 @@ test "openai tool_calls deltas group into one tool call" {
     assert calls[0].id == "call_1" && calls[0].name == "bash" && calls[0].input == "{\"a\":1}"
 }
 
-test "openai stream_config permits cleartext and local for local endpoints" {
-    let local: http.StreamConfig = stream_config_openai("http://127.0.0.1:8080/v1")
-    assert local.allow_http == true && local.allow_private_ips == true
-    let global_http: http.StreamConfig = stream_config_openai("http://api.example.com/v1")
-    assert global_http.allow_http == true && global_http.allow_private_ips == false
+test "openai stream_config permits cleartext ONLY for local endpoints (fail-closed for remote)" {
+    let local_ip: http.StreamConfig = stream_config_openai("http://127.0.0.1:8080/v1")
+    assert local_ip.allow_http == true && local_ip.allow_private_ips == true
+    let local_hostname: http.StreamConfig = stream_config_openai("http://localhost:8080/v1")
+    assert local_hostname.allow_http == true && local_hostname.allow_private_ips == true
+    let local_private_ipv4: http.StreamConfig = stream_config_openai("http://10.0.0.1:8080/v1")
+    assert local_private_ipv4.allow_http == true && local_private_ipv4.allow_private_ips == true
+    let remote_cleartext: http.StreamConfig = stream_config_openai("http://api.example.com/v1")
+    assert remote_cleartext.allow_http == false && remote_cleartext.allow_private_ips == false
+    let remote_public_ip: http.StreamConfig = stream_config_openai("http://93.184.216.34/v1")
+    assert remote_public_ip.allow_http == false && remote_public_ip.allow_private_ips == false
     let https: http.StreamConfig = stream_config_openai("https://api.openai.com/v1")
     assert https.allow_http == false && https.allow_private_ips == false
+    let unparseable: http.StreamConfig = stream_config_openai("not-a-url")
+    assert unparseable.allow_http == false && unparseable.allow_private_ips == false
 }
 
 test "openai build_request shapes body and stringifies arguments" {

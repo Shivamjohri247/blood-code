@@ -111,8 +111,9 @@ pub fn build_request_openai(req: agent.TurnRequest) -> str {
 
 pub fn stream_config_openai(base_url: str) -> http.StreamConfig {
     let parsed_url: http.Url = try { http.parse_url(base_url)? } catch { _ => http.Url { scheme: http.Scheme.Https, host: "", port: 443u16, target: "" } }
-    let allow_http: bool = parsed_url.scheme is http.Scheme.Http
-    let allow_private_ips: bool = allow_http && http.is_private(parsed_url.host)
+    let is_local: bool = http.is_private(parsed_url.host) || parsed_url.host == "localhost"
+    let allow_http: bool = parsed_url.scheme is http.Scheme.Http && is_local
+    let allow_private_ips: bool = allow_http
     http.StreamConfig { allow_http: allow_http, allow_private_ips: allow_private_ips, ..http.StreamConfig.default() }
 }
 
