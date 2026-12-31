@@ -97,7 +97,7 @@ test "anthropic tool_use stream groups into a tool call" {
     assert calls[0].input == "{\"command\":\"ls\"}"
 }
 
-test "anthropic build_request includes thinking budget when effort is set" {
+test "anthropic build_request includes adaptive thinking and effort when effort is set" {
     let req: agent.TurnRequest = agent.TurnRequest {
         model: "claude-sonnet-5-6",
         system: "",
@@ -110,7 +110,8 @@ test "anthropic build_request includes thinking budget when effort is set" {
         effort: "high",
     }
     let body: str = build_request_anthropic(req)
-    assert std.text.contains(body, "\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":32768}")
+    assert std.text.contains(body, "\"thinking\":{\"type\":\"adaptive\"}")
+    assert std.text.contains(body, "\"output_config\":{\"effort\":\"high\"}")
 }
 
 test "anthropic build_request omits thinking when effort is empty" {
