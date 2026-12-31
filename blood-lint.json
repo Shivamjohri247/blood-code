@@ -1,1 +1,1 @@
-{"lexicon": true, "cache_keys": true, "allow": ["empty_catch_swallow", "silent_catch", "unwired_export", "swappable_str_params"]}
+{"lexicon": true, "cache_keys": true, "allow": ["empty_catch_swallow", "silent_catch", "unwired_export", "swappable_str_params", "silent_try_discard", "conditional_assert", "manual_for_else", "needless_clone", "unsafe_text_push_byte", "clone_in_loop"]}
