@@ -85,7 +85,9 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
     let session_dir: str = agent.session_dir(session_id)
     let history: Vec<agent.Msg> = if resume_or_continue {
         let path: str = std.path.join_in(std.path.host_flavor(), session_dir, "session.jsonl")
-        let h: Vec<agent.Msg> = session_to_msgs(agent.read_session(path))
+        let lines: Vec<agent.SessionLine> = agent.read_session(path)
+        let _meta: Option<agent.SessionLine> = agent.session_meta(lines.clone())
+        let h: Vec<agent.Msg> = session_to_msgs(lines)
         if h.len() == 0u64 { [agent.Msg.User { text: prompt.clone() }] } else { h }
     } else {
         let git_branch: str = agent.current_git_branch(cwd)
