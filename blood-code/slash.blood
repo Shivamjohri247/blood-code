@@ -83,6 +83,7 @@ pub enum SlashAction {
     Quit,
     Cost,
     Usage,
+    Task { prompt: str, model: str, system: str },
     Unknown { name: str },
 }
 
@@ -109,6 +110,12 @@ pub fn dispatch_slash(cmd: SlashCommand) -> SlashAction {
     }
     if cmd.name == "usage" {
         return SlashAction.Usage
+    }
+    if cmd.name == "task" {
+        let prompt = if cmd.args.len() > 0u64 { cmd.args[0].clone() } else { "" }
+        let model = if cmd.args.len() > 1u64 { cmd.args[1].clone() } else { "" }
+        let system = if cmd.args.len() > 2u64 { cmd.args[2].clone() } else { "" }
+        return SlashAction.Task { prompt, model, system }
     }
     SlashAction.Unknown { name: cmd.name.clone() }
 }

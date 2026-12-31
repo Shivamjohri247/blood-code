@@ -13,12 +13,13 @@ pub enum AgentCmd {
     Run { text: str },
     Stop,
     SetModel { model: str },
+    SpawnSubagent { prompt: str, model: str, system: str },
 }
 
 @derive(std.Copy, std.Eq)
 pub enum PermissionMenuChoice { Yes, YesDontAsk, YesAutoAllow, NoComment }
 
-@derive(std.Copy)
+@derive(std.Copy, std.Eq)
 pub enum SubagentStatus { Running, Completed, Failed }
 
 pub struct SubagentInfo {
@@ -155,6 +156,26 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                     }
                     AgentCmd.SetModel { model } => {
                         current_model = model.clone()
+                    }
+                    AgentCmd.SpawnSubagent { prompt, model, system } => {
+                        let sub_id: str = agent.session_id()
+                        let _ = std.sync.Channel.try_send(inbox, TuiMsg.SubagentSpawned { id: sub_id.clone(), prompt: prompt.clone() })
+                        let _ = waker.wake()
+                        let result: str = try { agent.run_subagent(prompt, model, system, |ev: agent.LlmEvent| -> bool {
+                            match std.sync.Channel.try_send(inbox, TuiMsg.LlmEvent { event: ev.clone() }) {
+                                std.Result.Ok { .. } => { let _ = waker.wake(); true }
+                                std.Result.Err { .. } => false
+                            }
+                        })? } catch {
+                            agent.ProviderError.NoKey { .. } | agent.ProviderError.Transport { .. } | agent.ProviderError.BadStatus { .. } => {
+                                let err_str: str = "subagent failed"
+                                let _ = std.sync.Channel.try_send(inbox, TuiMsg.SubagentFailed { id: sub_id.clone(), error: err_str })
+                                let _ = waker.wake()
+                                continue ()
+                            }
+                        }
+                        let _ = std.sync.Channel.try_send(inbox, TuiMsg.SubagentCompleted { id: sub_id.clone(), result: result.clone() })
+                        let _ = waker.wake()
                     }
                     AgentCmd.Stop => { break () }
                 }
@@ -645,7 +666,7 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
 fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync.Channel<AgentCmd>) {
     match action {
         SlashAction.Help => {
-            s.messages.push(Message { role: .System, content: "Slash commands: /help, /clear, /model <name> [effort], /quit, /cost, /usage", is_streaming: false })
+            s.messages.push(Message { role: .System, content: "Slash commands: /help, /clear, /model <name> [effort], /task <prompt> [model] [system], /quit, /cost, /usage", is_streaming: false })
         }
         SlashAction.Clear => {
             s.messages.clear()
@@ -681,6 +702,18 @@ fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync
                 std.text.Builder.push_str(mut sb, "\nUsage: /model <name> [effort]")
                 let models_str: str = std.text.Builder.finish(move sb)
                 s.messages.push(Message { role: .System, content: models_str, is_streaming: false })
+            }
+        }
+        SlashAction.Task { prompt, model, system } => {
+            if prompt != "" {
+                let prompt_owned = prompt.clone()
+                let model_owned = model.clone()
+                let system_owned = system.clone()
+                s.messages.push(Message { role: .System, content: "Spawning subagent", is_streaming: false })
+                let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.SpawnSubagent { prompt: prompt_owned, model: model_owned, system: system_owned })
+            } else {
+                let msg = "Usage: /task <prompt> [model] [system]"
+                s.messages.push(Message { role: .System, content: msg, is_streaming: false })
             }
         }
         SlashAction.Quit => {
