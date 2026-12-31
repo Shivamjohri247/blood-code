@@ -15,7 +15,7 @@ pub struct BashPermissionConfig {
     pub deny: Vec<str> = ["rm -rf", "sudo rm", "mkfs", "dd if=", ":(){ :|:& };:"]
 }
 
-@derive(std.Copy)
+@derive(std.Copy, std.Eq)
 pub enum Decision { Allow, Deny, Ask }
 
 pub fn load_permissions(path: str) -> PermissionConfig needs { std.sys.Fs } {
@@ -62,11 +62,16 @@ priv fn extract_bash_command(input: str) -> str {
     }
 }
 
-pub fn gate_tool(name: str, input: str, config: PermissionConfig) -> bool fails { PermissionError } {
-    let decision: Decision = decide_tool(name, input, config)
-    match decision {
-        Decision.Allow => true
-        Decision.Deny => { fail PermissionError { detail: "tool '$name' denied by permission config" } }
-        Decision.Ask => { fail PermissionError { detail: "tool '$name' requires confirmation (TUI confirm not yet implemented)" } }
-    }
+pub fn gate_tool(name: str, input: str, config: PermissionConfig) -> Decision {
+    decide_tool(name, input, config)
+}
+
+pub fn persist_allow(path: str, name: str, move config: PermissionConfig) -> PermissionConfig needs { std.sys.Fs } {
+    let cfg: PermissionConfig = config
+    let builder: std.json.ObjectBuilder = std.json.object()
+    std.json.ObjectBuilder.push(mut builder, name, std.json.Value.Str("allow"))
+    cfg.tools = std.json.ObjectBuilder.finish(move builder)
+    let json: str = std.json.encode(cfg)
+    let _ = try { std.sys.write_text(path, json)? } catch { _ => () }
+    cfg
 }

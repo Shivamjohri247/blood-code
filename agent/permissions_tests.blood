@@ -6,18 +6,16 @@ test "permission: allowed tool runs through gate" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: [] },
     }
-    let ok: bool = try { gate_tool("bash", "{\"command\":\"echo hi\"}", cfg)? } catch { _ => false }
-    assert ok == true
+    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Allow
 }
 
-test "permission: denied tool returns error" {
+test "permission: denied tool returns deny" {
     let cfg: PermissionConfig = PermissionConfig {
         default: "deny",
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: [] },
     }
-    let denied: bool = try { gate_tool("bash", "{\"command\":\"echo hi\"}", cfg)? } catch { _ => false }
-    assert denied == false
+    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Deny
 }
 
 test "permission: bash deny list blocks dangerous commands" {
@@ -26,8 +24,7 @@ test "permission: bash deny list blocks dangerous commands" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
     }
-    let denied: bool = try { gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg)? } catch { _ => false }
-    assert denied == false
+    assert gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg) == agent.Decision.Deny
 }
 
 test "permission: bash allow list permits specific commands" {
@@ -36,12 +33,9 @@ test "permission: bash allow list permits specific commands" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: ["git", "echo"], deny: [] },
     }
-    let ok: bool = try { gate_tool("bash", "{\"command\":\"git status\"}", cfg)? } catch { _ => false }
-    assert ok == true
-    let ok2: bool = try { gate_tool("bash", "{\"command\":\"echo hi\"}", cfg)? } catch { _ => false }
-    assert ok2 == true
-    let denied: bool = try { gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg)? } catch { _ => false }
-    assert denied == false
+    assert gate_tool("bash", "{\"command\":\"git status\"}", cfg) == agent.Decision.Allow
+    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Allow
+    assert gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg) == agent.Decision.Deny
 }
 
 test "permission: tool rules override default deny" {
@@ -52,8 +46,7 @@ test "permission: tool rules override default deny" {
         tools: tools_obj,
         bash: BashPermissionConfig { allow: [], deny: [] },
     }
-    let ok: bool = try { gate_tool("bash", "{\"command\":\"echo hi\"}", cfg)? } catch { _ => false }
-    assert ok == true
+    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Allow
 }
 
 test "permission: load_permissions returns defaults for missing file" {
@@ -87,8 +80,7 @@ test "permission: gate_tool reaches execute_tool dispatch" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: ["rm -rf"] },
     }
-    let denied: bool = try { gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg)? } catch { _ => false }
-    assert denied == false
+    assert gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg) == agent.Decision.Deny
 }
 
 test "permission: execute_tool blocks a denied bash command end-to-end" {
@@ -97,4 +89,45 @@ test "permission: execute_tool blocks a denied bash command end-to-end" {
         let blocked: bool = try { let (txt, back): (str, McpPool) = execute_tool("bash", "{\"command\":\"rm -rf /\"}", move pool)?; drop_mcp_pool(back); false } catch { ToolError { .. } => true }
         assert blocked == true
     }
+}
+
+test "permission: gate_tool returns Ask for an ask rule" {
+    let json: str = "{\"bash\":\"ask\"}"
+    let tools_obj: std.json.Value = try { std.json.decode<std.json.Value>(json)? } catch { _ => std.json.Value.Null }
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "deny",
+        tools: tools_obj,
+        bash: BashPermissionConfig { allow: [], deny: [] },
+    }
+    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Ask
+}
+
+test "permission: gate_tool returns Allow when an allow rule matches" {
+    let json: str = "{\"bash\":\"allow\"}"
+    let tools_obj: std.json.Value = try { std.json.decode<std.json.Value>(json)? } catch { _ => std.json.Value.Null }
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "deny",
+        tools: tools_obj,
+        bash: BashPermissionConfig { allow: [], deny: [] },
+    }
+    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Allow
+}
+
+test "permission: persist_allow sets an allow rule on config" {
+    provide { std.sys.MemFs() } {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "deny",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: [] },
+    }
+    let updated: PermissionConfig = persist_allow("/tmp/perms/persist_test.json", "bash", cfg)
+    assert updated.tools.is_object()
+    let rule: std.json.Value = try { updated.tools.get("bash")? } catch { _ => std.json.Value.Null }
+    assert rule.is_str()
+    match rule.as_str() {
+        .Some(v) => assert v == "allow"
+        .None => assert false
+    }
+    }
+
 }

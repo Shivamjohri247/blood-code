@@ -68,7 +68,11 @@ priv fn drop_pool(move pool: agent.McpPool) needs { std.sys.Process } {
 
 pub fn execute_tool(name: str, input: str, move mcp_pool: agent.McpPool) -> (str, agent.McpPool) needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
     let perm_cfg: PermissionConfig = PermissionConfig {}
-    try { gate_tool(name, input, perm_cfg)? } catch { PermissionError { detail } => { drop_pool(move mcp_pool); fail ToolError { detail: detail } } }
+    match gate_tool(name, input, perm_cfg) {
+        agent.Decision.Allow => {}
+        agent.Decision.Deny => { drop_pool(move mcp_pool); fail ToolError { detail: "tool '$name' denied by permission config" } }
+        agent.Decision.Ask => { drop_pool(move mcp_pool); fail ToolError { detail: "tool '$name' requires confirmation (TUI confirm not yet implemented)" } }
+    }
     if name.starts_with("mcp__") {
         return mcp_call(move mcp_pool, name, input)?
     }
