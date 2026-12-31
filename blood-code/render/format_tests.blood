@@ -28,6 +28,22 @@ test "render_markdown inline code produces ANSI" {
     assert std.text.contains(r, "\u{1b}[0m")
 }
 
+test "render_markdown bold with utf8 renders without crashing" {
+    let r: str = render_markdown("café **391** fin")
+    assert std.text.contains(r, "391")
+    assert std.text.contains(r, "café")
+}
+
+test "render_markdown bold leading utf8 renders without crashing" {
+    let r: str = render_markdown("é**391**")
+    assert std.text.contains(r, "391")
+}
+
+test "render_markdown bold mid utf8 renders without crashing" {
+    let r: str = render_markdown("héllo **391**")
+    assert std.text.contains(r, "391")
+}
+
 test "highlight_code rust produces colors" {
     let r: str = highlight_code("fn foo() {}", "rust", default_style())
     assert std.text.contains(r, "\u{1b}[35m")
@@ -57,4 +73,8 @@ test "render_markdown code fence highlights" {
     let r: str = render_markdown(input)
     assert std.text.contains(r, "\u{1b}[35m")
     assert std.text.contains(r, "fn")
+}
+test "render_markdown bold 391 no crash" {
+    let r: str = render_markdown("**391**")
+    assert std.text.contains(r, "391")
 }

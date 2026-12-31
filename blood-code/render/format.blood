@@ -235,7 +235,9 @@ fn render_inline(input: str, style: FormatStyle) -> str {
 
     loop {
         if i >= len { break () }
-        let c: str = input[i..i+1u64].clone()
+        let dec: std.text.Decoded = std.text.decode_char(input, i)
+        let clen: u64 = if dec.len == 0u64 { 1u64 } else { dec.len }
+        let c: str = input[i..i+clen].clone()
 
         if c == "`" {
             let end: u64 = find_next_backtick(input, i + 1u64)
@@ -251,9 +253,11 @@ fn render_inline(input: str, style: FormatStyle) -> str {
         }
 
         if c == "*" || c == "_" {
-            let next: u64 = i + 1u64
+            let next: u64 = i + clen
             if next < len {
-                let next_c: str = input[next..next+1u64].clone()
+                let n_dec: std.text.Decoded = std.text.decode_char(input, next)
+                let n_clen: u64 = if n_dec.len == 0u64 { 1u64 } else { n_dec.len }
+                let next_c: str = input[next..next+n_clen].clone()
                 if next_c == c {
                     let end: u64 = find_matching_pair(input, i + 2u64, c)
                     if end != 0u64 && end > i + 2u64 {
@@ -274,7 +278,7 @@ fn render_inline(input: str, style: FormatStyle) -> str {
             if link_end != 0u64 {
                 let link_text: str = input[i + 1u64..link_end]
                 let url_start: u64 = link_end + 1u64
-                if url_start < len && input[url_start..url_start+1u64].clone() == "(" {
+                if url_start < len && input[url_start..].starts_with("(") {
                     let url_end: u64 = find_closing_paren(input, url_start + 1u64)
                     if url_end != 0u64 {
                         let url: str = input[url_start + 1u64..url_end]
@@ -295,7 +299,7 @@ fn render_inline(input: str, style: FormatStyle) -> str {
         }
 
         std.text.push(mut out, c)
-        i = i + 1u64
+        i = i + clen
     }
 
     out
@@ -307,6 +311,9 @@ fn find_next_backtick(input: str, from: u64) -> u64 {
         if i >= input.len() { return 0u64 }
         if input[i..i+1u64].clone() == "`" { return i }
         i = i + 1u64
+        while i < input.len() && !input.is_char_boundary(i) {
+            i = i + 1u64
+        }
     }
 }
 
@@ -315,11 +322,14 @@ fn find_matching_pair(input: str, from: u64, delim: str) -> u64 {
     loop {
         if i >= input.len() { return 0u64 }
         if input[i..i+1u64].clone() == delim {
-            if i + 1u64 < input.len() && input[i+1u64..i+2u64].clone() == delim {
+            if i + 1u64 < input.len() && input.is_char_boundary(i + 1u64) && input[i+1u64..i+2u64].clone() == delim {
                 return i
             }
         }
         i = i + 1u64
+        while i < input.len() && !input.is_char_boundary(i) {
+            i = i + 1u64
+        }
     }
 }
 
@@ -329,6 +339,9 @@ fn find_link_end(input: str, from: u64) -> u64 {
         if i >= input.len() { return 0u64 }
         if input[i..i+1u64].clone() == "]" { return i }
         i = i + 1u64
+        while i < input.len() && !input.is_char_boundary(i) {
+            i = i + 1u64
+        }
     }
 }
 
@@ -344,6 +357,9 @@ fn find_closing_paren(input: str, from: u64) -> u64 {
             if depth == 0u64 { return i }
         }
         i = i + 1u64
+        while i < input.len() && !input.is_char_boundary(i) {
+            i = i + 1u64
+        }
     }
 }
 

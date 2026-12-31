@@ -17,6 +17,12 @@ test "tui draw renders the input line" {
         permission_menu_visible: false
         permission_menu_selection: 0u64
         queued_messages: []
+        streaming_delta_count: 0u64
+        scroll_offset: 0i64
+        follow_tail: true
+        permission_mode: "ask"
+        tokens: 0u64
+        feedback: ""
     }
     let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
     app.draw { mut v => draw_tui(state, mut v) }
@@ -40,6 +46,12 @@ test "on_key_tui quits on q when input empty" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -72,6 +84,12 @@ test "on_key_tui types q when input non-empty" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -105,6 +123,12 @@ test "on_key_tui clears input after slash command" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -138,6 +162,12 @@ test "on_key_tui clears input after model slash command" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -171,6 +201,12 @@ test "on_key_tui quits on Ctrl-D" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -202,6 +238,12 @@ test "tui update accumulates text deltas and flushes on message delta" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -239,6 +281,12 @@ test "tui update accumulates reasoning deltas separately" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -261,6 +309,92 @@ test "tui update accumulates reasoning deltas separately" {
     }
 }
 
+test "tui block-update streaming batches redraws" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let redraws: u64 = 0u64
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "a" } }, _waker, agent_cmd_ch)
+        let r1 = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "b" } }, _waker, agent_cmd_ch)
+        if r1 == tui.Action.Redraw { redraws = redraws + 1u64 }
+        let r2 = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "c" } }, _waker, agent_cmd_ch)
+        if r2 == tui.Action.Redraw { redraws = redraws + 1u64 }
+        let r3 = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "d" } }, _waker, agent_cmd_ch)
+        if r3 == tui.Action.Redraw { redraws = redraws + 1u64 }
+        let r4 = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "e" } }, _waker, agent_cmd_ch)
+        if r4 == tui.Action.Redraw { redraws = redraws + 1u64 }
+        assert redraws == 1u64
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+    }
+}
+
+test "tui scrollback detaches follow_tail on up" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        state.messages.push(Message { role: .User, content: "msg1", is_streaming: false })
+        state.messages.push(Message { role: .Assistant, content: "msg2", is_streaming: false })
+        assert state.follow_tail == true
+        assert state.scroll_offset == 0i64
+        let ev = terminal.Event.Key { code: terminal.KEY_UP, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_UP, us_key: .None }
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        assert action == tui.Action.Redraw
+        assert state.follow_tail == false
+        assert state.scroll_offset == -1i64
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+    }
+}
+
 test "tui reasoning_visible toggle on Ctrl+T" {
     provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
@@ -278,6 +412,12 @@ test "tui reasoning_visible toggle on Ctrl+T" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -313,6 +453,12 @@ test "tui update resets reasoning_buf across turns" {
             permission_menu_visible: false
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()

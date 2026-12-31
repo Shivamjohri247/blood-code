@@ -17,9 +17,18 @@ test "tui permission menu shows on ask" {
             permission_menu_visible: true
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(60, 20)
         app.draw { mut v => draw_tui(state, mut v) }
+        let screen: str = tui.TestApp.text(app)
+        let len: u64 = screen.len()
+        let _ = len
         assert app.contains("Permission Required")
         assert app.contains("bash")
         assert app.contains("1. Yes")
@@ -46,6 +55,12 @@ test "tui permission menu selection changes on up down" {
             permission_menu_visible: true
             permission_menu_selection: 0u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -85,6 +100,12 @@ test "tui permission menu enter selects current option" {
             permission_menu_visible: true
             permission_menu_selection: 2u64
             queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()

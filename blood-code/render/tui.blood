@@ -28,6 +28,12 @@ pub struct TuiState {
     pub permission_menu_visible: bool
     pub permission_menu_selection: u64
     pub queued_messages: Vec<str>
+    pub streaming_delta_count: u64
+    pub scroll_offset: i64
+    pub follow_tail: bool
+    pub permission_mode: str
+    pub tokens: u64
+    pub feedback: str
 }
 
 pub struct Message {
@@ -68,6 +74,12 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         permission_menu_visible: false
         permission_menu_selection: 0u64
         queued_messages: []
+        streaming_delta_count: 0u64
+        scroll_offset: 0i64
+        follow_tail: true
+        permission_mode: "ask"
+        tokens: 0u64
+        feedback: ""
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -125,64 +137,144 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
 }
 
 fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
+    let accent_fg = v.theme.accent.foreground
+    let accent_attrs = v.theme.accent.attributes
+    let faint_fg = v.theme.faint.foreground
+    let faint_attrs = v.theme.faint.attributes
+    let text_fg = v.theme.text.foreground
+    let border_fg = v.theme.border
+    let base_bg = v.theme.base
+    let raised_bg = v.theme.raised
+    let sunken_bg = v.theme.sunken
+
     v.col(tui.Box { width: .Fill, height: .Fill }) { mut v =>
-        v.row(tui.Box { width: .Fill, height: .Fixed(1), background: v.theme.raised, padding: tui.Insets.xy(1, 0) }) { mut v =>
-            v.text("blood-code", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes, bold: true })
+        v.row(tui.Box { width: .Fill, height: .Fixed(1), background: raised_bg, padding: tui.Insets.xy(1, 0) }) { mut v =>
+            v.text("blood-code", tui.TextOptions { foreground: accent_fg, attributes: accent_attrs, bold: true })
             v.text("  ", tui.TextOptions {})
-            v.text(s.model_name, tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes })
+            v.text(s.model_name, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
         }
-        v.divider(tui.DividerOptions { foreground: v.theme.border, axis: .Horizontal })
-        v.col(tui.Box { width: .Fill, height: .Fill, background: v.theme.base }) { mut v =>
+        v.divider(tui.DividerOptions { foreground: border_fg, axis: .Horizontal })
+
+        let msg_line_start: i64 = 0i64
+        let viewport_h = 18i64
+
+        v.col(tui.Box { width: .Fill, height: .Fill, background: base_bg }) { mut v =>
             for msg in s.messages {
                 let is_user = msg.role is Role.User
-                let fg = v.theme.text.foreground
-                let attrs = 0u16
-                v.text(if is_user { "> " } else { "  " }, tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes, bold: true })
-                v.text(msg.content, tui.TextOptions { foreground: fg, attributes: attrs, wrap: true, width: .Fill })
-                if msg.is_streaming {
-                    v.text("▌", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes })
+                let line_idx: i64 = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    let fg = text_fg
+                    let attrs = 0u16
+                    v.text(if is_user { "> " } else { "  " }, tui.TextOptions { foreground: accent_fg, attributes: accent_attrs, bold: true })
+                    v.text(msg.content, tui.TextOptions { foreground: fg, attributes: attrs, wrap: true, width: .Fill })
+                    if msg.is_streaming {
+                        v.text("▌", tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
+                    }
                 }
             }
             if s.reasoning_buf != "" {
-                v.text("  ▸ thinking…", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes })
+                let line_idx: i64 = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    v.text("  ▸ thinking…", tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
+                }
                 if s.reasoning_visible {
-                    v.text(s.reasoning_buf, tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes, wrap: true, width: .Fill })
+                    let line_idx2: i64 = msg_line_start
+                    msg_line_start = msg_line_start + 1i64
+                    if line_idx2 >= s.scroll_offset && line_idx2 < s.scroll_offset + viewport_h {
+                        v.text(s.reasoning_buf, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs, wrap: true, width: .Fill })
+                    }
                 }
             }
             if s.permission_menu_visible {
-                v.text("", tui.TextOptions {})
-                v.text("┌─ Permission Required ─────────────────────┐", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes })
-                let tool_line = "│ Tool: "
-                std.text.push(mut tool_line, s.permission_tool_name)
-                v.text(tool_line, tui.TextOptions { foreground: v.theme.text.foreground })
-                v.text("│", tui.TextOptions {})
+                let line_idx: i64 = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    v.text("", tui.TextOptions {})
+                }
+                line_idx = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    v.text("┌─ Permission Required ─────────────────────┐", tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
+                }
+                line_idx = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    let tool_line = "│ Tool: "
+                    std.text.push(mut tool_line, s.permission_tool_name)
+                    v.text(tool_line, tui.TextOptions { foreground: text_fg })
+                }
+                line_idx = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    v.text("│", tui.TextOptions {})
+                }
                 let opts: [str] = ["1. Yes", "2. Yes, don't ask again", "3. Yes, auto-allow this session", "4. No (+ comment)"]
                 let idx: u64 = 0u64
                 while idx < opts.len() {
-                    let prefix = if idx == s.permission_menu_selection { "▸ " } else { "  " }
-                    let line = prefix.clone()
-                    std.text.push(mut line, opts[idx])
-                    let fg = if idx == s.permission_menu_selection { v.theme.accent.foreground } else { v.theme.text.foreground }
-                    let full_line = "│ "
-                    std.text.push(mut full_line, line)
-                    v.text(full_line, tui.TextOptions { foreground: fg })
+                    line_idx = msg_line_start
+                    msg_line_start = msg_line_start + 1i64
+                    if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                        let prefix = if idx == s.permission_menu_selection { "▸ " } else { "  " }
+                        let line = prefix.clone()
+                        std.text.push(mut line, opts[idx])
+                        let fg = if idx == s.permission_menu_selection { accent_fg } else { text_fg }
+                        let full_line = "│ "
+                        std.text.push(mut full_line, line)
+                        v.text(full_line, tui.TextOptions { foreground: fg })
+                    }
                     idx = idx + 1u64
                 }
-                v.text("└────────────────────────────────────────────┘", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes })
+                line_idx = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    v.text("└────────────────────────────────────────────┘", tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
+                }
             }
         }
-        v.divider(tui.DividerOptions { foreground: v.theme.border, axis: .Horizontal })
-        v.row(tui.Box { width: .Fill, height: .Fixed(s.input_height), background: v.theme.sunken, padding: tui.Insets.xy(1, 0), gap: 1 }) { mut v =>
+
+        v.divider(tui.DividerOptions { foreground: border_fg, axis: .Horizontal })
+
+        let mode_badge = s.permission_mode
+        let tokens_str = ""
+        std.text.push(mut tokens_str, "Tokens: ")
+        let sb: std.text.Builder = std.text.Builder.new()
+        std.text.Builder.push_u64(mut sb, s.tokens)
+        let tokens_num: str = std.text.Builder.finish(move sb)
+        std.text.push(mut tokens_str, tokens_num)
+        let feedback = s.feedback
+
+        v.row(tui.Box { width: .Fill, height: .Fixed(1), background: raised_bg, padding: tui.Insets.xy(1, 0) }) { mut v =>
+            v.text(mode_badge, tui.TextOptions { foreground: accent_fg, attributes: accent_attrs, bold: true })
+            v.text("  ", tui.TextOptions {})
+            v.text(tokens_str, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
+            if feedback != "" {
+                v.text("  ", tui.TextOptions {})
+                v.text(feedback, tui.TextOptions { foreground: accent_fg, attributes: accent_attrs | 2u16, bold: true })
+            }
+        }
+
+        v.divider(tui.DividerOptions { foreground: border_fg, axis: .Horizontal })
+
+        v.row(tui.Box { width: .Fill, height: .Fixed(s.input_height), background: sunken_bg, padding: tui.Insets.xy(1, 0), gap: 1 }) { mut v =>
             let is = s.input_state.clone()
             tui.text_input(mut v, "input", mut is, "Message...", tui.TextInputOptions {
                 width: .Fill
                 height: .Fill
-                foreground: v.theme.text.foreground
-                background: v.theme.sunken
+                foreground: text_fg
+                background: sunken_bg
                 border: .None
-                placeholder_color: v.theme.faint.foreground
+                placeholder_color: faint_fg
             })
-            v.text("Enter send  q quit  Ctrl+T thinking", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes, dim: true, width: .Hug })
+            let hint = if s.permission_menu_visible {
+                "1 yes  2 yes-no-ask  3 auto  4 no  ↑↓ select  Enter confirm"
+            } else if s.follow_tail == false {
+                "↑↓ scroll  q detach  Enter send  Shift+Enter newline  /commands"
+            } else {
+                "Enter send  Shift+Enter newline  /commands  q quit  Ctrl+T thinking"
+            }
+            v.text(hint, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs, dim: true, width: .Hug })
         }
     }
 }
@@ -199,7 +291,8 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                         std.text.push(mut s.messages[last_idx].content, text)
                         s.messages[last_idx].is_streaming = true
                     }
-                    .Redraw
+                    s.streaming_delta_count = s.streaming_delta_count + 1u64
+                    if s.streaming_delta_count % 4u64 == 0u64 { .Redraw } else { .None }
                 }
                 agent.LlmEvent.ReasoningDelta { text } => {
                     std.text.push(mut s.reasoning_buf, text)
@@ -212,18 +305,26 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                     }
                     s.is_agent_running = false
                     s.reasoning_buf = ""
+                    s.streaming_delta_count = 0u64
+                    s.feedback = ""
                     if stop_reason == "error" {
                         if s.queued_messages.len() > 0u64 {
                             s.messages.push(Message { role: .System, content: "Agent error — queued messages cleared", is_streaming: false })
                             s.queued_messages.clear()
                         }
+                        s.feedback = "error"
                     } else if s.queued_messages.len() > 0u64 {
                         let next = s.queued_messages[0].clone()
                         let _ = s.queued_messages.try_remove(0)
                         s.messages.push(Message { role: .User, content: next.clone(), is_streaming: false })
                         s.is_agent_running = true
+                        s.feedback = "queued"
                         let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: next })
                     }
+                    .Redraw
+                }
+                agent.LlmEvent.Usage { input, output } => {
+                    s.tokens = s.tokens + input + output
                     .Redraw
                 }
                 _ => { .None }
@@ -331,6 +432,44 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
             return handle_permission_key(mut s, code, tui_inbox)
         }
 
+        if s.follow_tail == false {
+            if code == terminal.KEY_UP {
+                s.scroll_offset = s.scroll_offset - 1i64
+                return .Redraw
+            }
+            if code == terminal.KEY_DOWN {
+                s.scroll_offset = s.scroll_offset + 1i64
+                if s.scroll_offset >= 0i64 {
+                    s.scroll_offset = 0i64
+                    s.follow_tail = true
+                }
+                return .Redraw
+            }
+            if code == terminal.KEY_PAGE_UP {
+                s.scroll_offset = s.scroll_offset - 10i64
+                return .Redraw
+            }
+            if code == terminal.KEY_PAGE_DOWN {
+                s.scroll_offset = s.scroll_offset + 10i64
+                if s.scroll_offset >= 0i64 {
+                    s.scroll_offset = 0i64
+                    s.follow_tail = true
+                }
+                return .Redraw
+            }
+            if code == 'q' && mods == 0u8 {
+                s.follow_tail = true
+                s.scroll_offset = 0i64
+                return .Redraw
+            }
+        } else {
+            if code == terminal.KEY_UP {
+                s.follow_tail = false
+                s.scroll_offset = -1i64
+                return .Redraw
+            }
+        }
+
         if s.input_state.is_empty() && tui.matches_chord(tui.chord('q', 0), ev) {
             return tui.Action.Quit
         }
@@ -350,6 +489,8 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
                         handle_regular_input(mut s, text, agent_cmd)
                     }
                 }
+                s.follow_tail = true
+                s.scroll_offset = 0i64
                 return .Redraw
             }
             tui.InputAction.Cancel => {
