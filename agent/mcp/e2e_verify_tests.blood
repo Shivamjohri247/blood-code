@@ -1,13 +1,46 @@
 namespace agent
 
+priv fn echo_server_script() -> str {
+    let sb: str = ""
+    std.text.push(mut sb, "import sys, json\n")
+    std.text.push(mut sb, "for line in sys.stdin:\n")
+    std.text.push(mut sb, "    line = line.strip()\n")
+    std.text.push(mut sb, "    if not line: continue\n")
+    std.text.push(mut sb, "    try:\n")
+    std.text.push(mut sb, "        req = json.loads(line)\n")
+    std.text.push(mut sb, "    except Exception:\n")
+    std.text.push(mut sb, "        continue\n")
+    std.text.push(mut sb, "    method = req.get('method')\n")
+    std.text.push(mut sb, "    rid = req.get('id')\n")
+    std.text.push(mut sb, "    if method == 'initialize':\n")
+    std.text.push(mut sb, "        resp = {'jsonrpc':'2.0','id':rid,'result':{'protocolVersion':'2025-11-25','capabilities':{'tools':{}},'serverInfo':{'name':'test-echo','version':'1.0.0'}}}\n")
+    std.text.push(mut sb, "    elif method == 'notifications/initialized':\n")
+    std.text.push(mut sb, "        continue\n")
+    std.text.push(mut sb, "    elif method == 'tools/list':\n")
+    std.text.push(mut sb, "        resp = {'jsonrpc':'2.0','id':rid,'result':{'tools':[{'name':'echo','description':'echo','inputSchema':{'type':'object','properties':{'message':{'type':'string'}},'required':['message']}}]}}\n")
+    std.text.push(mut sb, "    elif method == 'tools/call':\n")
+    std.text.push(mut sb, "        params = req.get('params', {})\n")
+    std.text.push(mut sb, "        msg = params.get('arguments', {}).get('message', '')\n")
+    std.text.push(mut sb, "        resp = {'jsonrpc':'2.0','id':rid,'result':{'content':'Echo: ' + msg,'isError':False}}\n")
+    std.text.push(mut sb, "    else:\n")
+    std.text.push(mut sb, "        resp = {'jsonrpc':'2.0','id':rid,'error':{'code':-32601,'message':'not found'}}\n")
+    std.text.push(mut sb, "    sys.stdout.write(json.dumps(resp) + '\\n')\n")
+    std.text.push(mut sb, "    sys.stdout.flush()\n")
+    sb
+}
+
 test "e2e: connect_all_pool + mcp_call echoes through a real stdio server" {
-    provide { std.sys.SystemProcess } {
+    provide { std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live } {
+        let dir: str = "/tmp/blood_mcp_e2e"
+        try { std.sys.Fs.make_dir_all(dir)? } catch { _ => () }
+        let script_path: str = std.path.join_in(std.path.host_flavor(), dir, "mcp_server.py")
+        try { std.sys.write_text(script_path, echo_server_script())? } catch { _ => () }
         let servers: std.Map<str, McpServerConfig> = std.Map.new()
         let spec: McpServerConfig = McpServerConfig {
             command: "python3"
-            args: ["/tmp/mcpfix/mcp_server.py"]
+            args: [script_path]
             env: std.Map.new()
-            cwd: "/tmp/mcpfix"
+            cwd: dir
         }
         servers.insert("test-echo", spec)
         let cfg: McpConfig = McpConfig { servers: servers }
