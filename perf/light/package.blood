@@ -1,6 +1,6 @@
 Package {
     name: "perf_light"
     src: "."
-    entry: "perf_light.main"
+    entry: "light.main"
     deps: [Dep { name: "agent", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }, Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }, Dep { name: "http.tls", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }, Dep { name: "tls", source: .Blood, caps: [.Fs] }]
 }

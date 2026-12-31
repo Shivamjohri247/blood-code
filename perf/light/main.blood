@@ -1,4 +1,4 @@
-namespace perf_light
+namespace light
 
 pub fn main() -> u8 needs { std.sys.Host } {
     provide { agent.ScriptedProvider([
