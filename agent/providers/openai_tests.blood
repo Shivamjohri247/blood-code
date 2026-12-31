@@ -165,3 +165,16 @@ test "openai build_request omits reasoning_effort when effort is empty" {
     let body: str = build_request_openai(req)
     assert !std.text.contains(body, "reasoning_effort")
 }
+
+test "openai usage carries reasoning tokens from completion_tokens_details" {
+    let fixture: str = oai_sse("{\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":20,\"completion_tokens_details\":{\"reasoning_tokens\":7}}}")
+    let evs: Vec<agent.LlmEvent> = oai_run(fixture)
+    let reasoning: u64 = 0u64
+    for e in evs {
+        match e {
+            agent.LlmEvent.Usage { input: _, output: _, reasoning: r } => reasoning = r
+            _ => {}
+        }
+    }
+    assert reasoning == 7u64
+}

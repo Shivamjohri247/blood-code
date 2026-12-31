@@ -161,3 +161,19 @@ test "anthropic thinking block emits ReasoningDelta" {
     assert reasoning_texts(evs) == "reasoning start reasoning continue"
     assert texts(evs) == ""
 }
+
+test "anthropic message_start usage carries reasoning tokens" {
+    let fixture: str = std.text.join([
+        sse("message_start", "{\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":25,\"output_tokens\":10,\"output_tokens_details\":{\"thinking_tokens\":42}}}}"),
+        sse("message_stop", "{\"type\":\"message_stop\"}"),
+    ], "")
+    let evs: Vec<agent.LlmEvent> = run(fixture)
+    let reasoning: u64 = 0u64
+    for e in evs {
+        match e {
+            agent.LlmEvent.Usage { input: _, output: _, reasoning: r } => reasoning = r
+            _ => {}
+        }
+    }
+    assert reasoning == 42u64
+}
