@@ -72,7 +72,6 @@ test "on_key_tui quits on Ctrl-D" {
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
-        // Ctrl-D: code='d' (100) with MOD_CTRL
         let ev = terminal.Event.Key { code: 'd', mods: terminal.MOD_CTRL, kind: terminal.KEY_PRESS, key: 'd', us_key: .Some('d') }
         let action = on_key_tui(mut state, ev, agent_cmd_ch)
         assert action == tui.Action.Quit
