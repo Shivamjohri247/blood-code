@@ -18,6 +18,9 @@ pub struct BashPermissionConfig {
 @derive(std.Copy, std.Eq)
 pub enum Decision { Allow, Deny, Ask }
 
+@derive(std.Copy, std.Eq)
+pub enum PermissionMode { Auto, AcceptEdits, Plan, Manual }
+
 pub fn load_permissions(path: str) -> PermissionConfig needs { std.sys.Fs } {
     let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
     if !exists { return PermissionConfig {} }
@@ -26,7 +29,7 @@ pub fn load_permissions(path: str) -> PermissionConfig needs { std.sys.Fs } {
     config
 }
 
-pub fn decide_tool(name: str, input: str, config: PermissionConfig) -> Decision {
+pub fn decide_tool(name: str, input: str, config: PermissionConfig, mode: PermissionMode) -> Decision {
     let tool_rules: std.json.Value = config.tools
     if tool_rules.is_object() {
         let rule: std.json.Value = try { tool_rules.get(name)? } catch { _ => std.json.Value.Null }
@@ -40,18 +43,49 @@ pub fn decide_tool(name: str, input: str, config: PermissionConfig) -> Decision 
             if decision_str == "ask" { return Decision.Ask }
         }
     }
-    if name == "bash" {
-        let script: str = extract_bash_command(input)
-        let bash_cfg: BashPermissionConfig = config.bash
-        for pattern in bash_cfg.deny {
-            if script.contains(pattern) { return Decision.Deny }
+    match mode {
+        PermissionMode.Auto => {
+            if name == "bash" {
+                let script: str = extract_bash_command(input)
+                let bash_cfg: BashPermissionConfig = config.bash
+                for pattern in bash_cfg.deny {
+                    if script.contains(pattern) { return Decision.Ask }
+                }
+                for pattern in bash_cfg.allow {
+                    if script.contains(pattern) { return Decision.Allow }
+                }
+            }
+            if config.default == "allow" { return Decision.Allow }
+            Decision.Deny
         }
-        for pattern in bash_cfg.allow {
-            if script.contains(pattern) { return Decision.Allow }
+        PermissionMode.AcceptEdits => {
+            if name == "write" || name == "edit" {
+                return Decision.Allow
+            }
+            if name == "bash" {
+                let script: str = extract_bash_command(input)
+                let bash_cfg: BashPermissionConfig = config.bash
+                for pattern in bash_cfg.deny {
+                    if script.contains(pattern) { return Decision.Ask }
+                }
+                for pattern in bash_cfg.allow {
+                    if script.contains(pattern) { return Decision.Allow }
+                }
+                return Decision.Ask
+            }
+            if config.default == "allow" { return Decision.Allow }
+            Decision.Deny
+        }
+        PermissionMode.Plan => {
+            if name == "read" || name == "glob" || name == "grep" || name == "ls" {
+                return Decision.Allow
+            }
+            Decision.Deny
+        }
+        PermissionMode.Manual => {
+            Decision.Ask
         }
     }
-    if config.default == "allow" { return Decision.Allow }
-    Decision.Deny
 }
 
 priv fn extract_bash_command(input: str) -> str {
@@ -62,8 +96,8 @@ priv fn extract_bash_command(input: str) -> str {
     }
 }
 
-pub fn gate_tool(name: str, input: str, config: PermissionConfig) -> Decision {
-    decide_tool(name, input, config)
+pub fn gate_tool(name: str, input: str, config: PermissionConfig, mode: PermissionMode) -> Decision {
+    decide_tool(name, input, config, mode)
 }
 
 pub fn persist_allow(path: str, name: str, move config: PermissionConfig) -> PermissionConfig needs { std.sys.Fs } {

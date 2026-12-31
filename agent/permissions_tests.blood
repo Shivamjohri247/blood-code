@@ -6,7 +6,7 @@ test "permission: allowed tool runs through gate" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: [] },
     }
-    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Allow
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
 }
 
 test "permission: denied tool returns deny" {
@@ -15,7 +15,7 @@ test "permission: denied tool returns deny" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: [] },
     }
-    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Deny
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Auto) == agent.Decision.Deny
 }
 
 test "permission: bash deny list blocks dangerous commands" {
@@ -24,7 +24,7 @@ test "permission: bash deny list blocks dangerous commands" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
     }
-    assert gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg) == agent.Decision.Deny
+    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
 }
 
 test "permission: bash allow list permits specific commands" {
@@ -33,9 +33,9 @@ test "permission: bash allow list permits specific commands" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: ["git", "echo"], deny: [] },
     }
-    assert gate_tool("bash", "{\"command\":\"git status\"}", cfg) == agent.Decision.Allow
-    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Allow
-    assert gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg) == agent.Decision.Deny
+    assert decide_tool("bash", "{\"command\":\"git status\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
+    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Deny
 }
 
 test "permission: tool rules override default deny" {
@@ -46,7 +46,7 @@ test "permission: tool rules override default deny" {
         tools: tools_obj,
         bash: BashPermissionConfig { allow: [], deny: [] },
     }
-    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Allow
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
 }
 
 test "permission: load_permissions returns defaults for missing file" {
@@ -80,13 +80,13 @@ test "permission: gate_tool reaches execute_tool dispatch" {
         tools: std.json.Value.Null,
         bash: BashPermissionConfig { allow: [], deny: ["rm -rf"] },
     }
-    assert gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg) == agent.Decision.Deny
+    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
 }
 
 test "permission: execute_tool blocks a denied bash command end-to-end" {
     provide { ScriptedProvider([StubTurn { text: "unused", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory, std.sys.Env.Test } {
         let pool: McpPool = McpPool { handles: [], connections: [] }
-        let blocked: bool = try { let (txt, back): (str, McpPool) = execute_tool("bash", "{\"command\":\"rm -rf /\"}", move pool)?; drop_mcp_pool(back); false } catch { ToolError { .. } => true }
+        let blocked: bool = try { let (txt, back): (str, McpPool) = execute_tool("bash", "{\"command\":\"rm -rf /\"}", move pool, PermissionMode.Auto)?; drop_mcp_pool(back); false } catch { ToolError { .. } => true }
         assert blocked == true
     }
 }
@@ -99,7 +99,7 @@ test "permission: gate_tool returns Ask for an ask rule" {
         tools: tools_obj,
         bash: BashPermissionConfig { allow: [], deny: [] },
     }
-    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
 }
 
 test "permission: gate_tool returns Allow when an allow rule matches" {
@@ -110,7 +110,7 @@ test "permission: gate_tool returns Allow when an allow rule matches" {
         tools: tools_obj,
         bash: BashPermissionConfig { allow: [], deny: [] },
     }
-    assert gate_tool("bash", "{\"command\":\"echo hi\"}", cfg) == agent.Decision.Allow
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
 }
 
 test "permission: persist_allow sets an allow rule on config" {
@@ -157,4 +157,74 @@ test "permission: persist_allow merges with existing tools object" {
         .None => assert false
     }
     }
+}
+
+test "permission: PermissionMode Auto allows non-dangerous tools asks on dangerous" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "allow",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
+    }
+    assert decide_tool("read", "{\"path\":\"/tmp/test\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
+    assert decide_tool("glob", "{\"pattern\":\"*.rs\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
+    assert decide_tool("grep", "{\"pattern\":\"foo\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
+    assert decide_tool("ls", "{\"path\":\"/tmp\"}", cfg, PermissionMode.Auto) == agent.Decision.Allow
+    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"sudo rm\"}", cfg, PermissionMode.Auto) == agent.Decision.Ask
+}
+
+test "permission: PermissionMode AcceptEdits auto allows edits asks on bash" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "allow",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
+    }
+    assert decide_tool("write", "{\"path\":\"/tmp/test\",\"content\":\"hi\"}", cfg, PermissionMode.AcceptEdits) == agent.Decision.Allow
+    assert decide_tool("edit", "{\"path\":\"/tmp/test\",\"old_string\":\"a\",\"new_string\":\"b\"}", cfg, PermissionMode.AcceptEdits) == agent.Decision.Allow
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.AcceptEdits) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"rm -rf /\"}", cfg, PermissionMode.AcceptEdits) == agent.Decision.Ask
+}
+
+test "permission: PermissionMode Plan denies write edit bash allows read only" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "allow",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
+    }
+    assert decide_tool("read", "{\"path\":\"/tmp/test\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
+    assert decide_tool("glob", "{\"pattern\":\"*.rs\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
+    assert decide_tool("grep", "{\"pattern\":\"foo\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
+    assert decide_tool("ls", "{\"path\":\"/tmp\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
+    assert decide_tool("write", "{\"path\":\"/tmp/test\",\"content\":\"hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
+    assert decide_tool("edit", "{\"path\":\"/tmp/test\",\"old_string\":\"a\",\"new_string\":\"b\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
+}
+
+test "permission: PermissionMode Manual asks on everything" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "allow",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
+    }
+    assert decide_tool("read", "{\"path\":\"/tmp/test\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
+    assert decide_tool("write", "{\"path\":\"/tmp/test\",\"content\":\"hi\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
+    assert decide_tool("edit", "{\"path\":\"/tmp/test\",\"old_string\":\"a\",\"new_string\":\"b\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
+    assert decide_tool("glob", "{\"pattern\":\"*.rs\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
+    assert decide_tool("grep", "{\"pattern\":\"foo\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
+}
+
+test "permission: Plan mode read-only tools allowed write edit bash denied" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "allow",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
+    }
+    assert decide_tool("read", "{\"path\":\"/tmp/test\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
+    assert decide_tool("glob", "{\"pattern\":\"*.rs\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
+    assert decide_tool("grep", "{\"pattern\":\"foo\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
+    assert decide_tool("ls", "{\"path\":\"/tmp\"}", cfg, PermissionMode.Plan) == agent.Decision.Allow
+    assert decide_tool("write", "{\"path\":\"/tmp/test\",\"content\":\"hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
+    assert decide_tool("edit", "{\"path\":\"/tmp/test\",\"old_string\":\"a\",\"new_string\":\"b\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
+    assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Plan) == agent.Decision.Deny
 }

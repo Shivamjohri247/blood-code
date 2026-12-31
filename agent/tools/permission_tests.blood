@@ -10,7 +10,7 @@ test "permission ask path returns decision" {
         tools: std.json.Value.Object { keys: keys, values: values }
         bash: BashPermissionConfig {}
     }
-    let decision: Decision = decide_tool("bash", "{\"command\": \"echo hello\"}", perm_cfg)
+    let decision: Decision = decide_tool("bash", "{\"command\": \"echo hello\"}", perm_cfg, PermissionMode.Auto)
     assert(decision == Decision.Ask)
 }
 

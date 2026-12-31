@@ -19,7 +19,7 @@ test "main loads project context into TurnRequest.system when AGENTS.md exists" 
             tools: [],
             session_id: "test-session",
             session_dir: "/tmp/sessions/test-session",
-            cwd: cwd,
+            cwd: cwd, permission_mode: "auto",
         }
         assert req.system == system_context
     }
@@ -38,6 +38,7 @@ test "build_turn_request puts project context into TurnRequest.system" {
             "test-session",
             "/tmp/sessions/test-session",
             empty_handles,
+        "auto",
         )
         assert req.system.contains("# Project Agents")
         assert req.system.contains("Be concise.")
@@ -58,6 +59,7 @@ test "build_turn_request uses default persona when no project context exists" {
             "test-session",
             "/tmp/sessions/test-session",
             empty_handles,
+        "auto",
         )
         assert req.system != ""
         assert req.system.contains("blood-code")
@@ -77,6 +79,7 @@ test "turn_request wires project context into TurnRequest.system at call site" {
             "test-session",
             "/tmp/sessions/test-session",
             empty_handles,
+        "auto",
         )
         assert req.system.contains("# Wiring Test")
         assert req.system.contains("Context loaded.")
@@ -95,6 +98,7 @@ test "turn_request uses default persona when no project context exists" {
             "test-session",
             "/tmp/sessions/test-session",
             empty_handles,
+        "auto",
         )
         assert req.system != ""
         assert req.system.contains("blood-code")
@@ -118,7 +122,7 @@ test "main leaves TurnRequest.system empty when no project context exists" {
             tools: [],
             session_id: "test-session",
             session_dir: "/tmp/sessions/test-session",
-            cwd: cwd,
+            cwd: cwd, permission_mode: "auto",
         }
         assert req.system == ""
     }
@@ -371,7 +375,7 @@ test "mutation proof: resume meta wiring required for tui state" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
             session_mode: session_mode

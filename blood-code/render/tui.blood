@@ -31,7 +31,7 @@ pub struct TuiState {
     pub streaming_delta_count: u64
     pub scroll_offset: i64
     pub follow_tail: bool
-    pub permission_mode: str
+    pub permission_mode: agent.PermissionMode
     pub tokens: u64
     pub feedback: str
     pub session_mode: str
@@ -81,7 +81,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         streaming_delta_count: 0u64
         scroll_offset: 0i64
         follow_tail: true
-        permission_mode: "ask"
+        permission_mode: parse_permission_mode(session_mode)
         tokens: 0u64
         feedback: ""
         session_mode: session_mode
@@ -105,6 +105,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                             session_id: req.session_id.clone()
                             session_dir: req.session_dir.clone()
                             cwd: req.cwd.clone()
+                            permission_mode: req.permission_mode.clone()
                         }
                         let loop_cfg_clone = loop_cfg
                         let mcp_handles_clone = mcp_handles.clone()
@@ -244,18 +245,16 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
 
         v.divider(tui.DividerOptions { foreground: border_fg, axis: .Horizontal })
 
-        let mode_badge = s.permission_mode
+        let mode_badge = permission_mode_to_str(s.permission_mode)
         let session_info = ""
         if s.session_name != "" {
             std.text.push(mut session_info, "Session: ")
             std.text.push(mut session_info, s.session_name)
             std.text.push(mut session_info, "  ")
         }
-        if s.session_mode != "" && s.session_mode != "auto" {
-            std.text.push(mut session_info, "Mode: ")
-            std.text.push(mut session_info, s.session_mode)
-            std.text.push(mut session_info, "  ")
-        }
+        std.text.push(mut session_info, "Mode: ")
+        std.text.push(mut session_info, mode_badge)
+        std.text.push(mut session_info, "  ")
         if s.session_git_branch != "" {
             std.text.push(mut session_info, "Branch: ")
             std.text.push(mut session_info, s.session_git_branch)
@@ -452,7 +451,7 @@ fn handle_regular_input(mut s: TuiState, text: str, agent_cmd: std.sync.Channel<
     }
 }
 
-fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>, tui_inbox: std.sync.Channel<TuiMsg>) -> tui.Action {
+fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>, tui_inbox: std.sync.Channel<TuiMsg>) -> tui.Action needs { std.sys.Fs } {
     if ev is .Key { code, mods, kind, .. } {
         if kind == terminal.KEY_RELEASE { return .None }
 
@@ -503,6 +502,11 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
         }
         if (mods & terminal.MOD_CTRL) != 0 && code == 't' {
             s.reasoning_visible = !s.reasoning_visible
+            return .Redraw
+        }
+        if (mods & terminal.MOD_SHIFT) != 0 && code == terminal.KEY_TAB {
+            s.permission_mode = cycle_permission_mode(s.permission_mode)
+            persist_session_mode(s.permission_mode)
             return .Redraw
         }
         let ke = tui.KeyEvent { code, mods, kind }
@@ -587,4 +591,39 @@ fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync
             s.messages.push(Message { role: .System, content: msg, is_streaming: false })
         }
     }
+}
+
+fn parse_permission_mode(mode: str) -> agent.PermissionMode {
+    match mode {
+        "auto" => agent.PermissionMode.Auto,
+        "acceptedits" => agent.PermissionMode.AcceptEdits,
+        "plan" => agent.PermissionMode.Plan,
+        "manual" => agent.PermissionMode.Manual,
+        _ => agent.PermissionMode.Auto,
+    }
+}
+
+fn cycle_permission_mode(mode: agent.PermissionMode) -> agent.PermissionMode {
+    match mode {
+        agent.PermissionMode.Auto => agent.PermissionMode.AcceptEdits,
+        agent.PermissionMode.AcceptEdits => agent.PermissionMode.Plan,
+        agent.PermissionMode.Plan => agent.PermissionMode.Manual,
+        agent.PermissionMode.Manual => agent.PermissionMode.Auto,
+    }
+}
+
+fn permission_mode_to_str(mode: agent.PermissionMode) -> str {
+    match mode {
+        agent.PermissionMode.Auto => "auto",
+        agent.PermissionMode.AcceptEdits => "acceptedits",
+        agent.PermissionMode.Plan => "plan",
+        agent.PermissionMode.Manual => "manual",
+    }
+}
+
+fn persist_session_mode(mode: agent.PermissionMode) needs { std.sys.Fs } {
+    let perm_path = "~/.blood-code/permissions.json"
+    let cfg: agent.PermissionConfig = agent.load_permissions(perm_path)
+    let json: str = std.json.encode(cfg)
+    try { std.sys.write_text(perm_path, json)? } catch { _ => () }
 }

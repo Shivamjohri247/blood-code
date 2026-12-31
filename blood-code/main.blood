@@ -23,7 +23,7 @@ priv fn session_to_msgs(lines: Vec<agent.SessionLine>) -> Vec<agent.Msg> {
     out
 }
 
-pub fn build_turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>) -> agent.TurnRequest needs { std.sys.Fs } {
+pub fn build_turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>, move permission_mode: str) -> agent.TurnRequest needs { std.sys.Fs } {
     let system_context: str = agent.load_project_context(cwd)
     let system: str = if system_context == "" { agent.default_system_prompt() } else { system_context }
     agent.TurnRequest {
@@ -34,11 +34,12 @@ pub fn build_turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session
         session_id: session_id.clone(),
         session_dir: session_dir.clone(),
         cwd: cwd.clone(),
+        permission_mode: permission_mode,
     }
 }
 
-pub fn turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>) -> agent.TurnRequest needs { std.sys.Fs } {
-    build_turn_request(cwd, history, model, session_id, session_dir, mcp_handles)
+pub fn turn_request(cwd: str, history: Vec<agent.Msg>, model: str, session_id: str, session_dir: str, mcp_handles: Vec<agent.McpToolHandle>, move permission_mode: str) -> agent.TurnRequest needs { std.sys.Fs } {
+    build_turn_request(cwd, history, model, session_id, session_dir, mcp_handles, move permission_mode)
 }
 
 pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock, std.sys.Process } {
@@ -109,7 +110,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
         [agent.Msg.User { text: prompt.clone() }]
     }
 
-    let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir, mcp_handles)
+    let req: agent.TurnRequest = turn_request(cwd, history, resolved.model, session_id, session_dir, mcp_handles, session_mode.clone())
     let cfg: agent.LoopConfig = agent.LoopConfig { max_turns: 8u64 }
 
     if cli.no_tui {
@@ -156,7 +157,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     base_url: resolved.base_url.clone(),
                 }
                 provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
-                    let status = run_tui(req, cfg, mcp_handles, session_mode, session_git_branch, session_worktree, session_name)
+                    let status = run_tui(req, cfg, mcp_handles, session_mode.clone(), session_git_branch.clone(), session_worktree.clone(), session_name.clone())
                     if status == 0u8 { 0u8 } else { 1u8 }
                 }
             }
@@ -168,7 +169,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     referer: resolved.referer.clone(),
                 }
                 provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
-                    let status = run_tui(req, cfg, mcp_handles, session_mode, session_git_branch, session_worktree, session_name)
+                    let status = run_tui(req, cfg, mcp_handles, session_mode.clone(), session_git_branch.clone(), session_worktree.clone(), session_name.clone())
                     if status == 0u8 { 0u8 } else { 1u8 }
                 }
             }

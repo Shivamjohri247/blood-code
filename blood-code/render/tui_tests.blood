@@ -20,7 +20,7 @@ test "tui draw renders the input line" {
         streaming_delta_count: 0u64
         scroll_offset: 0i64
         follow_tail: true
-        permission_mode: "ask"
+        permission_mode: agent.PermissionMode.Auto
         tokens: 0u64
         feedback: ""
         session_mode: ""
@@ -53,7 +53,7 @@ test "on_key_tui quits on q when input empty" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -95,7 +95,7 @@ test "on_key_tui types q when input non-empty" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -138,7 +138,7 @@ test "on_key_tui clears input after slash command" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -181,7 +181,7 @@ test "on_key_tui clears input after model slash command" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -224,7 +224,7 @@ test "on_key_tui quits on Ctrl-D" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -265,7 +265,7 @@ test "tui update accumulates text deltas and flushes on message delta" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -312,7 +312,7 @@ test "tui update accumulates reasoning deltas separately" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -361,7 +361,7 @@ test "tui block-update streaming batches redraws" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -408,7 +408,7 @@ test "tui scrollback detaches follow_tail on up" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -455,7 +455,7 @@ test "tui reasoning_visible toggle on Ctrl+T" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -500,7 +500,7 @@ test "tui update resets reasoning_buf across turns" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -524,5 +524,56 @@ test "tui update resets reasoning_buf across turns" {
         assert state.messages.len() == 3u64
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+    }
+}
+
+test "on_key_tui cycles permission mode on shift tab" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            tokens: 0u64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let ev_shift_tab = terminal.Event.Key { code: terminal.KEY_TAB, mods: terminal.MOD_SHIFT, kind: terminal.KEY_PRESS, key: terminal.KEY_TAB, us_key: .None }
+        let action = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch)
+        assert action == tui.Action.Redraw
+        assert state.permission_mode == agent.PermissionMode.AcceptEdits
+        let action2 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch)
+        assert action2 == tui.Action.Redraw
+        assert state.permission_mode == agent.PermissionMode.Plan
+        let action3 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch)
+        assert action3 == tui.Action.Redraw
+        assert state.permission_mode == agent.PermissionMode.Manual
+        let action4 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch)
+        assert action4 == tui.Action.Redraw
+        assert state.permission_mode == agent.PermissionMode.Auto
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
     }
 }

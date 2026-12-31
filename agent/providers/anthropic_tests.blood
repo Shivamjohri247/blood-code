@@ -106,6 +106,7 @@ test "anthropic build_request escapes and shapes the body" {
         session_id: "",
         session_dir: "",
         cwd: "",
+        permission_mode: "auto",
     }
     let body: str = build_request_anthropic(req)
     assert std.text.contains(body, "\"model\":\"claude-sonnet-5-6\"")

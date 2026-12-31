@@ -20,7 +20,7 @@ test "tui permission menu shows on ask" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -62,7 +62,7 @@ test "tui permission menu selection changes on up down" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
@@ -111,7 +111,7 @@ test "tui permission menu enter selects current option" {
             streaming_delta_count: 0u64
             scroll_offset: 0i64
             follow_tail: true
-            permission_mode: "ask"
+            permission_mode: agent.PermissionMode.Auto
             tokens: 0u64
             feedback: ""
         session_mode: ""
