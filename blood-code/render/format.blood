@@ -1,0 +1,910 @@
+namespace blood_code
+
+pub struct FormatStyle {
+    pub reset: str
+    pub bold: str
+    pub dim: str
+    pub italic: str
+    pub underline: str
+    pub red: str
+    pub green: str
+    pub yellow: str
+    pub blue: str
+    pub magenta: str
+    pub cyan: str
+    pub white: str
+    pub bright_black: str
+    pub bright_red: str
+    pub bright_green: str
+    pub bright_yellow: str
+    pub bright_blue: str
+    pub bright_magenta: str
+    pub bright_cyan: str
+    pub bright_white: str
+    pub bg_red: str
+    pub bg_green: str
+}
+
+pub fn default_style() -> FormatStyle {
+    FormatStyle {
+        reset: "\u{1b}[0m"
+        bold: "\u{1b}[1m"
+        dim: "\u{1b}[2m"
+        italic: "\u{1b}[3m"
+        underline: "\u{1b}[4m"
+        red: "\u{1b}[31m"
+        green: "\u{1b}[32m"
+        yellow: "\u{1b}[33m"
+        blue: "\u{1b}[34m"
+        magenta: "\u{1b}[35m"
+        cyan: "\u{1b}[36m"
+        white: "\u{1b}[37m"
+        bright_black: "\u{1b}[90m"
+        bright_red: "\u{1b}[91m"
+        bright_green: "\u{1b}[92m"
+        bright_yellow: "\u{1b}[93m"
+        bright_blue: "\u{1b}[94m"
+        bright_magenta: "\u{1b}[95m"
+        bright_cyan: "\u{1b}[96m"
+        bright_white: "\u{1b}[97m"
+        bg_red: "\u{1b}[41m"
+        bg_green: "\u{1b}[42m"
+    }
+}
+
+pub fn no_style() -> FormatStyle {
+    FormatStyle {
+        reset: ""
+        bold: ""
+        dim: ""
+        italic: ""
+        underline: ""
+        red: ""
+        green: ""
+        yellow: ""
+        blue: ""
+        magenta: ""
+        cyan: ""
+        white: ""
+        bright_black: ""
+        bright_red: ""
+        bright_green: ""
+        bright_yellow: ""
+        bright_blue: ""
+        bright_magenta: ""
+        bright_cyan: ""
+        bright_white: ""
+        bg_red: ""
+        bg_green: ""
+    }
+}
+
+pub fn render_markdown(input: str) -> str {
+    render_markdown_with(input, default_style())
+}
+
+pub fn render_markdown_with(input: str, style: FormatStyle) -> str {
+    let lines: Vec<str> = std.text.split(input, "\n")
+    let out: str = ""
+    let i: u64 = 0u64
+    let in_code_block: bool = false
+    let code_lang: str = ""
+    let code_buffer: str = ""
+    let in_list: bool = false
+    let list_indent: str = ""
+
+    loop {
+        if i >= lines.len() { break () }
+        let line: str = lines[i].clone()
+        i = i + 1u64
+
+        if in_code_block {
+            if line.starts_with("```") {
+                let highlighted: str = highlight_code(code_buffer, code_lang, style)
+                std.text.push(mut out, highlighted)
+                std.text.push(mut out, "\n")
+                in_code_block = false
+                code_buffer = ""
+                code_lang = ""
+            } else {
+                std.text.push(mut code_buffer, line)
+                std.text.push(mut code_buffer, "\n")
+            }
+            continue ()
+        }
+
+        if line.starts_with("```") {
+            let tag: str = line[3..].trim_start()
+            code_lang = tag
+            in_code_block = true
+            continue ()
+        }
+
+        if line.starts_with("# ") {
+            std.text.push(mut out, style.bold)
+            std.text.push(mut out, style.blue)
+            std.text.push(mut out, line[2..].trim_start())
+            std.text.push(mut out, style.reset)
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+        if line.starts_with("## ") {
+            std.text.push(mut out, style.bold)
+            std.text.push(mut out, style.cyan)
+            std.text.push(mut out, line[3..].trim_start())
+            std.text.push(mut out, style.reset)
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+        if line.starts_with("### ") {
+            std.text.push(mut out, style.bold)
+            std.text.push(mut out, style.green)
+            std.text.push(mut out, line[4..].trim_start())
+            std.text.push(mut out, style.reset)
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+        if line.starts_with("#### ") {
+            std.text.push(mut out, style.bold)
+            std.text.push(mut out, line[5..].trim_start())
+            std.text.push(mut out, style.reset)
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+
+        if line.starts_with("- ") || line.starts_with("* ") {
+            if !in_list {
+                in_list = true
+                list_indent = "  "
+            }
+            std.text.push(mut out, list_indent)
+            std.text.push(mut out, style.green)
+            std.text.push(mut out, "\u{2022} ")
+            std.text.push(mut out, style.reset)
+            let rest: str = render_inline(line[2..].trim_start(), style)
+            std.text.push(mut out, rest)
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+        if line.starts_with("  - ") || line.starts_with("  * ") || line.starts_with("\t- ") || line.starts_with("\t* ") {
+            if !in_list {
+                in_list = true
+            }
+            std.text.push(mut out, "    ")
+            std.text.push(mut out, style.cyan)
+            std.text.push(mut out, "\u{2022} ")
+            std.text.push(mut out, style.reset)
+            let rest: str = render_inline(line.trim_start()[2..].trim_start(), style)
+            std.text.push(mut out, rest)
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+
+        if line.starts_with("1. ") || line.starts_with("2. ") || line.starts_with("3. ") || line.starts_with("4. ") || line.starts_with("5. ") || line.starts_with("6. ") || line.starts_with("7. ") || line.starts_with("8. ") || line.starts_with("9. ") {
+            if !in_list {
+                in_list = true
+            }
+            let dot_pos: u64 = if line.matches_at(0, "1. ") || line.matches_at(0, "2. ") || line.matches_at(0, "3. ") || line.matches_at(0, "4. ") || line.matches_at(0, "5. ") || line.matches_at(0, "6. ") || line.matches_at(0, "7. ") || line.matches_at(0, "8. ") || line.matches_at(0, "9. ") { 2u64 } else { 2u64 }
+            std.text.push(mut out, list_indent)
+            std.text.push(mut out, style.yellow)
+            std.text.push(mut out, line[..dot_pos + 1])
+            std.text.push(mut out, style.reset)
+            let rest: str = render_inline(line[dot_pos + 2..].trim_start(), style)
+            std.text.push(mut out, rest)
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+
+        if line.trim() == "" {
+            if in_list {
+                in_list = false
+            }
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+
+        if in_list && !line.starts_with(" ") && !line.starts_with("\t") {
+            in_list = false
+        }
+
+        if is_diff_line(line) {
+            let diff_rendered: str = render_diff_line(line, style)
+            std.text.push(mut out, diff_rendered)
+            std.text.push(mut out, "\n")
+            continue ()
+        }
+
+        let rendered: str = render_inline(line, style)
+        std.text.push(mut out, rendered)
+        std.text.push(mut out, "\n")
+    }
+
+    if in_code_block {
+        let highlighted: str = highlight_code(code_buffer, code_lang, style)
+        std.text.push(mut out, highlighted)
+        std.text.push(mut out, "\n")
+    }
+
+    out
+}
+
+fn render_inline(input: str, style: FormatStyle) -> str {
+    let out: str = ""
+    let i: u64 = 0u64
+    let len: u64 = input.len()
+
+    loop {
+        if i >= len { break () }
+        let c: str = input[i..i+1u64].clone()
+
+        if c == "`" {
+            let end: u64 = find_next_backtick(input, i + 1u64)
+            if end != 0u64 && end > i + 1u64 {
+                let code: str = input[i + 1u64..end]
+                std.text.push(mut out, style.bg_red)
+                std.text.push(mut out, style.bright_white)
+                std.text.push(mut out, code)
+                std.text.push(mut out, style.reset)
+                i = end + 1u64
+                continue ()
+            }
+        }
+
+        if c == "*" || c == "_" {
+            let next: u64 = i + 1u64
+            if next < len {
+                let next_c: str = input[next..next+1u64].clone()
+                if next_c == c {
+                    let end: u64 = find_matching_pair(input, i + 2u64, c)
+                    if end != 0u64 && end > i + 2u64 {
+                        let inner: str = input[i + 2u64..end]
+                        std.text.push(mut out, style.bold)
+                        if c == "_" { std.text.push(mut out, style.italic) }
+                        std.text.push(mut out, inner)
+                        std.text.push(mut out, style.reset)
+                        i = end + 1u64
+                        continue ()
+                    }
+                }
+            }
+        }
+
+        if c == "[" {
+            let link_end: u64 = find_link_end(input, i)
+            if link_end != 0u64 {
+                let link_text: str = input[i + 1u64..link_end]
+                let url_start: u64 = link_end + 1u64
+                if url_start < len && input[url_start..url_start+1u64].clone() == "(" {
+                    let url_end: u64 = find_closing_paren(input, url_start + 1u64)
+                    if url_end != 0u64 {
+                        let url: str = input[url_start + 1u64..url_end]
+                        std.text.push(mut out, style.underline)
+                        std.text.push(mut out, style.blue)
+                        std.text.push(mut out, link_text)
+                        std.text.push(mut out, style.reset)
+                        std.text.push(mut out, " (")
+                        std.text.push(mut out, style.dim)
+                        std.text.push(mut out, url)
+                        std.text.push(mut out, style.reset)
+                        std.text.push(mut out, ")")
+                        i = url_end + 1u64
+                        continue ()
+                    }
+                }
+            }
+        }
+
+        std.text.push(mut out, c)
+        i = i + 1u64
+    }
+
+    out
+}
+
+fn find_next_backtick(input: str, from: u64) -> u64 {
+    let i: u64 = from
+    loop {
+        if i >= input.len() { return 0u64 }
+        if input[i..i+1u64].clone() == "`" { return i }
+        i = i + 1u64
+    }
+}
+
+fn find_matching_pair(input: str, from: u64, delim: str) -> u64 {
+    let i: u64 = from
+    loop {
+        if i >= input.len() { return 0u64 }
+        if input[i..i+1u64].clone() == delim {
+            if i + 1u64 < input.len() && input[i+1u64..i+2u64].clone() == delim {
+                return i
+            }
+        }
+        i = i + 1u64
+    }
+}
+
+fn find_link_end(input: str, from: u64) -> u64 {
+    let i: u64 = from
+    loop {
+        if i >= input.len() { return 0u64 }
+        if input[i..i+1u64].clone() == "]" { return i }
+        i = i + 1u64
+    }
+}
+
+fn find_closing_paren(input: str, from: u64) -> u64 {
+    let depth: u64 = 1u64
+    let i: u64 = from
+    loop {
+        if i >= input.len() { return 0u64 }
+        let c: str = input[i..i+1u64].clone()
+        if c == "(" { depth = depth + 1u64 }
+        if c == ")" {
+            depth = depth - 1u64
+            if depth == 0u64 { return i }
+        }
+        i = i + 1u64
+    }
+}
+
+fn is_diff_line(line: str) -> bool {
+    line.starts_with("+") || line.starts_with("-") || line.starts_with("@@") || line.starts_with("diff ") || line.starts_with("--- ") || line.starts_with("+++ ")
+}
+
+fn render_diff_line(line: str, style: FormatStyle) -> str {
+    let out: str = ""
+    if line.starts_with("+") && !line.starts_with("+++") {
+        std.text.push(mut out, style.green)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    } else if line.starts_with("-") && !line.starts_with("---") {
+        std.text.push(mut out, style.red)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    } else if line.starts_with("@@") {
+        std.text.push(mut out, style.cyan)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    } else if line.starts_with("diff ") || line.starts_with("--- ") || line.starts_with("+++ ") {
+        std.text.push(mut out, style.dim)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    } else {
+        std.text.push(mut out, line)
+    }
+    out
+}
+
+fn highlight_code(code: str, lang: str, style: FormatStyle) -> str {
+    let trimmed_lang: str = lang.trim()
+    if trimmed_lang == "" {
+        let out: str = ""
+        std.text.push(mut out, style.dim)
+        std.text.push(mut out, code)
+        std.text.push(mut out, style.reset)
+        return out
+    }
+
+    let lines: Vec<str> = std.text.split(code, "\n")
+    let out: str = ""
+
+    for line in lines {
+        let highlighted: str = highlight_line(line, trimmed_lang, style)
+        std.text.push(mut out, highlighted)
+        std.text.push(mut out, "\n")
+    }
+
+    out
+}
+
+fn highlight_line(line: str, lang: str, style: FormatStyle) -> str {
+    if lang == "rust" || lang == "rs" {
+        highlight_rust_line(line, style)
+    } else if lang == "python" || lang == "py" {
+        highlight_python_line(line, style)
+    } else if lang == "javascript" || lang == "js" || lang == "typescript" || lang == "ts" {
+        highlight_js_line(line, style)
+    } else if lang == "bash" || lang == "sh" || lang == "shell" {
+        highlight_bash_line(line, style)
+    } else if lang == "json" {
+        highlight_json_line(line, style)
+    } else if lang == "diff" {
+        highlight_diff_line(line, style)
+    } else {
+        let out: str = ""
+        std.text.push(mut out, style.dim)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+        out
+    }
+}
+
+fn highlight_rust_line(line: str, style: FormatStyle) -> str {
+    let keywords = ["fn", "let", "mut", "pub", "priv", "struct", "enum", "impl", "match", "if", "else", "for", "while", "loop", "return", "break", "continue", "const", "static", "mod", "use", "type", "trait", "where", "async", "await", "move", "ref", "box", "dyn", "Self", "self", "super", "crate", "extern", "crate", "macro_rules", "try", "catch", "fail"]
+    let types = ["u8", "u16", "u32", "u64", "u128", "i8", "i16", "i32", "i64", "i128", "f32", "f64", "bool", "str", "char", "Vec", "Option", "Result", "String", "HashMap", "HashSet", "Box", "Rc", "Arc", "Cell", "RefCell", "Mutex", "RwLock"]
+    let out: str = ""
+    let i: u64 = 0u64
+    let len: u64 = line.len()
+    let bs: str = "\\\\"
+
+    loop {
+        if i >= len { break () }
+        let c: str = line[i..i+1u64].clone()
+
+        if c == "/" && i + 1u64 < len && line[i+1u64..i+2u64].clone() == "/" {
+            std.text.push(mut out, style.bright_black)
+            std.text.push(mut out, line[i..])
+            std.text.push(mut out, style.reset)
+            break ()
+        }
+
+        if c == "\"" || c == "'" {
+            let quote: str = c.clone()
+            std.text.push(mut out, style.green)
+            std.text.push(mut out, quote)
+            i = i + 1u64
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                std.text.push(mut out, cc)
+                if cc == quote && (i == 0u64 || line[i-1u64..i].clone() != bs) {
+                    i = i + 1u64
+                    break ()
+                }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        let matched: bool = false
+        for kw in keywords {
+            if line[i..].starts_with(kw) && (i == 0u64 || !is_ident_char(line[i-1u64..i].clone())) && (i + kw.len() >= len || !is_ident_char(line[i+kw.len()..i+kw.len()+1u64].clone())) {
+                std.text.push(mut out, style.magenta)
+                std.text.push(mut out, kw)
+                std.text.push(mut out, style.reset)
+                i = i + kw.len()
+                matched = true
+                break ()
+            }
+        }
+        if matched { continue () }
+
+        for ty in types {
+            if line[i..].starts_with(ty) && (i == 0u64 || !is_ident_char(line[i-1u64..i].clone())) && (i + ty.len() >= len || !is_ident_char(line[i+ty.len()..i+ty.len()+1u64].clone())) {
+                std.text.push(mut out, style.yellow)
+                std.text.push(mut out, ty)
+                std.text.push(mut out, style.reset)
+                i = i + ty.len()
+                matched = true
+                break ()
+            }
+        }
+        if matched { continue () }
+
+        if c >= "0" && c <= "9" {
+            let start: u64 = i
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                if !(cc >= "0" && cc <= "9") && cc != "." && cc != "_" && cc != "u" && cc != "i" && cc != "f" { break () }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.cyan)
+            std.text.push(mut out, line[start..i])
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        std.text.push(mut out, c)
+        i = i + 1u64
+    }
+
+    out
+}
+
+fn highlight_python_line(line: str, style: FormatStyle) -> str {
+    let keywords = ["def", "class", "if", "elif", "else", "for", "while", "try", "except", "finally", "with", "as", "import", "from", "return", "yield", "lambda", "pass", "break", "continue", "raise", "assert", "del", "global", "nonlocal", "async", "await", "match", "case", "True", "False", "None", "and", "or", "not", "in", "is"]
+    let builtins = ["print", "len", "str", "int", "float", "list", "dict", "set", "tuple", "range", "enumerate", "zip", "map", "filter", "open", "input", "type", "isinstance", "issubclass", "hasattr", "getattr", "setattr", "delattr", "callable", "staticmethod", "classmethod", "property", "super", "object", "Exception", "Error", "ValueError", "TypeError", "KeyError", "IndexError", "AttributeError", "ImportError", "ModuleNotFoundError"]
+    let out: str = ""
+    let i: u64 = 0u64
+    let len: u64 = line.len()
+    let bs: str = "\\\\"
+
+    loop {
+        if i >= len { break () }
+        let c: str = line[i..i+1u64].clone()
+
+        if c == "#" {
+            std.text.push(mut out, style.bright_black)
+            std.text.push(mut out, line[i..])
+            std.text.push(mut out, style.reset)
+            break ()
+        }
+
+        if c == "\"" || c == "'" {
+            let quote: str = c.clone()
+            let triple: bool = i + 2u64 < len && line[i+1u64..i+2u64].clone() == quote && line[i+2u64..i+3u64].clone() == quote
+            std.text.push(mut out, style.green)
+            if triple {
+                std.text.push(mut out, line[i..i+3u64])
+                i = i + 3u64
+            } else {
+                std.text.push(mut out, quote)
+                i = i + 1u64
+            }
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                std.text.push(mut out, cc)
+                if triple {
+                    if i + 2u64 < len && cc == quote && line[i+1u64..i+2u64].clone() == quote && line[i+2u64..i+3u64].clone() == quote {
+                        std.text.push(mut out, line[i+1u64..i+3u64])
+                        i = i + 3u64
+                        break ()
+                    }
+                } else if cc == quote && (i == 0u64 || line[i-1u64..i].clone() != bs) {
+                    i = i + 1u64
+                    break ()
+                }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        let matched: bool = false
+        for kw in keywords {
+            if line[i..].starts_with(kw) && (i == 0u64 || !is_ident_char(line[i-1u64..i].clone())) && (i + kw.len() >= len || !is_ident_char(line[i+kw.len()..i+kw.len()+1u64].clone())) {
+                std.text.push(mut out, style.magenta)
+                std.text.push(mut out, kw)
+                std.text.push(mut out, style.reset)
+                i = i + kw.len()
+                matched = true
+                break ()
+            }
+        }
+        if matched { continue () }
+
+        for bi in builtins {
+            if line[i..].starts_with(bi) && (i == 0u64 || !is_ident_char(line[i-1u64..i].clone())) && (i + bi.len() >= len || !is_ident_char(line[i+bi.len()..i+bi.len()+1u64].clone())) {
+                std.text.push(mut out, style.blue)
+                std.text.push(mut out, bi)
+                std.text.push(mut out, style.reset)
+                i = i + bi.len()
+                matched = true
+                break ()
+            }
+        }
+        if matched { continue () }
+
+        if c >= "0" && c <= "9" {
+            let start: u64 = i
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                if !(cc >= "0" && cc <= "9") && cc != "." && cc != "_" && cc != "j" && cc != "e" && cc != "E" && cc != "+" && cc != "-" { break () }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.cyan)
+            std.text.push(mut out, line[start..i])
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        std.text.push(mut out, c)
+        i = i + 1u64
+    }
+
+    out
+}
+
+fn highlight_js_line(line: str, style: FormatStyle) -> str {
+    let keywords = ["function", "const", "let", "var", "if", "else", "for", "while", "do", "switch", "case", "default", "try", "catch", "finally", "throw", "return", "break", "continue", "class", "extends", "super", "new", "this", "typeof", "instanceof", "in", "of", "await", "async", "yield", "import", "export", "from", "default", "null", "undefined", "true", "false", "delete", "void", "with", "debugger"]
+    let builtins = ["console", "log", "error", "warn", "info", "Promise", "Array", "Object", "String", "Number", "Boolean", "Date", "RegExp", "Error", "TypeError", "ReferenceError", "SyntaxError", "RangeError", "JSON", "Math", "parseInt", "parseFloat", "isNaN", "isFinite", "encodeURI", "decodeURI", "setTimeout", "setInterval", "clearTimeout", "clearInterval", "fetch", "then", "catch", "finally", "async", "await"]
+    let out: str = ""
+    let i: u64 = 0u64
+    let len: u64 = line.len()
+    let bs: str = "\\\\"
+
+    loop {
+        if i >= len { break () }
+        let c: str = line[i..i+1u64].clone()
+
+        if c == "/" && i + 1u64 < len {
+            let next: str = line[i+1u64..i+2u64].clone()
+            if next == "/" {
+                std.text.push(mut out, style.bright_black)
+                std.text.push(mut out, line[i..])
+                std.text.push(mut out, style.reset)
+                break ()
+            } else if next == "*" {
+                std.text.push(mut out, style.bright_black)
+                std.text.push(mut out, "/*")
+                i = i + 2u64
+                loop {
+                    if i + 1u64 >= len { break () }
+                    if line[i..i+1u64].clone() == "*" && line[i+1u64..i+2u64].clone() == "/" {
+                        std.text.push(mut out, "*/")
+                        i = i + 2u64
+                        break ()
+                    }
+                    std.text.push(mut out, line[i..i+1u64].clone())
+                    i = i + 1u64
+                }
+                std.text.push(mut out, style.reset)
+                continue ()
+            }
+        }
+
+        if c == "\"" || c == "'" || c == "`" {
+            let quote: str = c.clone()
+            let is_template: bool = quote == "`"
+            std.text.push(mut out, style.green)
+            std.text.push(mut out, quote)
+            i = i + 1u64
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                std.text.push(mut out, cc)
+                if is_template {
+                    if cc == "`" { i = i + 1u64; break () }
+                    if cc == "$" && i + 1u64 < len && line[i+1u64..i+2u64].clone() == "{" {
+                        std.text.push(mut out, style.yellow)
+                        std.text.push(mut out, "$")
+                        std.text.push(mut out, "{")
+                        i = i + 2u64
+                        let depth: u64 = 1u64
+                        loop {
+                            if i >= len { break () }
+                            let ccc: str = line[i..i+1u64].clone()
+                            std.text.push(mut out, ccc)
+                            if ccc == "{" { depth = depth + 1u64 }
+                            if ccc == "}" {
+                                depth = depth - 1u64
+                                if depth == 0u64 { break () }
+                            }
+                            i = i + 1u64
+                        }
+                        std.text.push(mut out, style.reset)
+                        std.text.push(mut out, style.green)
+                        continue ()
+                    }
+                } else if cc == quote && (i == 0u64 || line[i-1u64..i].clone() != bs) {
+                    i = i + 1u64
+                    break ()
+                }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        let matched: bool = false
+        for kw in keywords {
+            if line[i..].starts_with(kw) && (i == 0u64 || !is_ident_char(line[i-1u64..i].clone())) && (i + kw.len() >= len || !is_ident_char(line[i+kw.len()..i+kw.len()+1u64].clone())) {
+                std.text.push(mut out, style.magenta)
+                std.text.push(mut out, kw)
+                std.text.push(mut out, style.reset)
+                i = i + kw.len()
+                matched = true
+                break ()
+            }
+        }
+        if matched { continue () }
+
+        for bi in builtins {
+            if line[i..].starts_with(bi) && (i == 0u64 || !is_ident_char(line[i-1u64..i].clone())) && (i + bi.len() >= len || !is_ident_char(line[i+bi.len()..i+bi.len()+1u64].clone())) {
+                std.text.push(mut out, style.blue)
+                std.text.push(mut out, bi)
+                std.text.push(mut out, style.reset)
+                i = i + bi.len()
+                matched = true
+                break ()
+            }
+        }
+        if matched { continue () }
+
+        if c >= "0" && c <= "9" {
+            let start: u64 = i
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                if !(cc >= "0" && cc <= "9") && cc != "." && cc != "_" && cc != "e" && cc != "E" && cc != "+" && cc != "-" { break () }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.cyan)
+            std.text.push(mut out, line[start..i])
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        std.text.push(mut out, c)
+        i = i + 1u64
+    }
+
+    out
+}
+
+fn highlight_bash_line(line: str, style: FormatStyle) -> str {
+    let out: str = ""
+    let i: u64 = 0u64
+    let len: u64 = line.len()
+    let bs: str = "\\\\"
+
+    loop {
+        if i >= len { break () }
+        let c: str = line[i..i+1u64].clone()
+
+        if c == "#" {
+            std.text.push(mut out, style.bright_black)
+            std.text.push(mut out, line[i..])
+            std.text.push(mut out, style.reset)
+            break ()
+        }
+
+        if c == "\"" || c == "'" {
+            let quote: str = c.clone()
+            std.text.push(mut out, style.green)
+            std.text.push(mut out, quote)
+            i = i + 1u64
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                std.text.push(mut out, cc)
+                if cc == quote && (i == 0u64 || line[i-1u64..i].clone() != bs) {
+                    i = i + 1u64
+                    break ()
+                }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        if c == "$" && i + 1u64 < len {
+            let next: str = line[i+1u64..i+2u64].clone()
+            if next == "(" || next == "{" || (next >= "a" && next <= "z") || (next >= "A" && next <= "Z") || next == "_" {
+                std.text.push(mut out, style.yellow)
+                std.text.push(mut out, "$")
+                i = i + 1u64
+                if next == "(" || next == "{" {
+                    std.text.push(mut out, next)
+                    i = i + 1u64
+                    let closer: str = if next == "(" { ")" } else { "}" }
+                    let depth: u64 = 1u64
+                    loop {
+                        if i >= len { break () }
+                        let cc: str = line[i..i+1u64].clone()
+                        std.text.push(mut out, cc)
+                        if cc == "(" || cc == "{" { depth = depth + 1u64 }
+                        if cc == closer { depth = depth - 1u64; if depth == 0u64 { i = i + 1u64; break () } }
+                        i = i + 1u64
+                    }
+                } else {
+                    loop {
+                        if i >= len { break () }
+                        let cc: str = line[i..i+1u64].clone()
+                        if !(cc >= "a" && cc <= "z") && !(cc >= "A" && cc <= "Z") && !(cc >= "0" && cc <= "9") && cc != "_" { break () }
+                        std.text.push(mut out, cc)
+                        i = i + 1u64
+                    }
+                }
+                std.text.push(mut out, style.reset)
+                continue ()
+            }
+        }
+
+        if c >= "0" && c <= "9" {
+            let start: u64 = i
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                if !(cc >= "0" && cc <= "9") { break () }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.cyan)
+            std.text.push(mut out, line[start..i])
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        std.text.push(mut out, c)
+        i = i + 1u64
+    }
+
+    out
+}
+
+fn highlight_json_line(line: str, style: FormatStyle) -> str {
+    let out: str = ""
+    let i: u64 = 0u64
+    let len: u64 = line.len()
+    let bs: str = "\\\\"
+
+    loop {
+        if i >= len { break () }
+        let c: str = line[i..i+1u64].clone()
+
+        if c == "\"" {
+            std.text.push(mut out, style.green)
+            std.text.push(mut out, "\"")
+            i = i + 1u64
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                std.text.push(mut out, cc)
+                if cc == "\"" && (i == 0u64 || line[i-1u64..i].clone() != bs) {
+                    i = i + 1u64
+                    break ()
+                }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.reset)
+
+            if i < len && line[i..i+1u64].clone() == ":" {
+                std.text.push(mut out, ":")
+                i = i + 1u64
+            }
+            continue ()
+        }
+
+        if c >= "0" && c <= "9" || c == "-" {
+            let start: u64 = i
+            loop {
+                if i >= len { break () }
+                let cc: str = line[i..i+1u64].clone()
+                if !(cc >= "0" && cc <= "9") && cc != "." && cc != "-" && cc != "e" && cc != "E" && cc != "+" { break () }
+                i = i + 1u64
+            }
+            std.text.push(mut out, style.cyan)
+            std.text.push(mut out, line[start..i])
+            std.text.push(mut out, style.reset)
+            continue ()
+        }
+
+        if line[i..].starts_with("true") || line[i..].starts_with("false") || line[i..].starts_with("null") {
+            let kw: str = if line[i..].starts_with("true") { "true" } else if line[i..].starts_with("false") { "false" } else { "null" }
+            std.text.push(mut out, style.magenta)
+            std.text.push(mut out, kw)
+            std.text.push(mut out, style.reset)
+            i = i + kw.len()
+            continue ()
+        }
+
+        std.text.push(mut out, c)
+        i = i + 1u64
+    }
+
+    out
+}
+
+fn highlight_diff_line(line: str, style: FormatStyle) -> str {
+    let out: str = ""
+    if line.starts_with("+") && !line.starts_with("+++") {
+        std.text.push(mut out, style.green)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    } else if line.starts_with("-") && !line.starts_with("---") {
+        std.text.push(mut out, style.red)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    } else if line.starts_with("@@") {
+        std.text.push(mut out, style.cyan)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    } else if line.starts_with("diff ") || line.starts_with("--- ") || line.starts_with("+++ ") {
+        std.text.push(mut out, style.dim)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    } else {
+        std.text.push(mut out, style.dim)
+        std.text.push(mut out, line)
+        std.text.push(mut out, style.reset)
+    }
+    out
+}
+
+fn is_ident_char(c: str) -> bool {
+    (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9") || c == "_"
+}

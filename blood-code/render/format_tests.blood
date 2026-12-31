@@ -1,0 +1,60 @@
+namespace blood_code
+
+test "render_markdown heading produces ANSI" {
+    let r: str = render_markdown("# hello")
+    assert std.text.contains(r, "\u{1b}[1m")
+    assert std.text.contains(r, "\u{1b}[34m")
+    assert std.text.contains(r, "hello")
+    assert std.text.contains(r, "\u{1b}[0m")
+}
+
+test "render_markdown bold produces ANSI" {
+    let r: str = render_markdown("this is **bold** text")
+    assert std.text.contains(r, "\u{1b}[1m")
+    assert std.text.contains(r, "bold")
+    assert std.text.contains(r, "\u{1b}[0m")
+}
+
+test "render_markdown list produces bullet" {
+    let r: str = render_markdown("- item one")
+    assert std.text.contains(r, "\u{2022}")
+    assert std.text.contains(r, "item one")
+}
+
+test "render_markdown inline code produces ANSI" {
+    let r: str = render_markdown("use `code` here")
+    assert std.text.contains(r, "\u{1b}[41m")
+    assert std.text.contains(r, "code")
+    assert std.text.contains(r, "\u{1b}[0m")
+}
+
+test "highlight_code rust produces colors" {
+    let r: str = highlight_code("fn foo() {}", "rust", default_style())
+    assert std.text.contains(r, "\u{1b}[35m")
+    assert std.text.contains(r, "fn")
+}
+
+test "render_diff_line green for plus" {
+    let r: str = render_diff_line("+ added line", default_style())
+    assert std.text.starts_with(r, "\u{1b}[32m")
+    assert std.text.contains(r, "+ added line")
+}
+
+test "render_diff_line red for minus" {
+    let r: str = render_diff_line("- removed line", default_style())
+    assert std.text.starts_with(r, "\u{1b}[31m")
+    assert std.text.contains(r, "- removed line")
+}
+
+test "no_style produces no ANSI" {
+    let r: str = render_markdown_with("# hello", no_style())
+    assert !std.text.contains(r, "\u{1b}[")
+    assert std.text.contains(r, "hello")
+}
+
+test "render_markdown code fence highlights" {
+    let input: str = "```rust\nfn main() {}\n```"
+    let r: str = render_markdown(input)
+    assert std.text.contains(r, "\u{1b}[35m")
+    assert std.text.contains(r, "fn")
+}

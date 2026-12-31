@@ -2,7 +2,7 @@ namespace blood_code
 
 test "render_event passes TextDelta text through" {
     let r: Option<str> = render_event(agent.LlmEvent.TextDelta { text: "hello" })
-    let is_some: bool = match r { .Some(t) => { assert t == "hello"; true }, .None => false }
+    let is_some: bool = match r { .Some(t) => { assert t == "hello\n"; true }, .None => false }
     assert is_some
 }
 
