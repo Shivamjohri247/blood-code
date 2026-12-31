@@ -55,6 +55,8 @@ pub fn tool_specs_subagent() -> Vec<ToolSpec> {
 }
 
 pub fn execute_tool(name: str, input: str, mcp_handles: Vec<McpToolHandle>) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
+    let perm_cfg: PermissionConfig = PermissionConfig {}
+    try { gate_tool(name, input, perm_cfg)? } catch { PermissionError { detail } => fail ToolError { detail: detail } }
     if name.starts_with("mcp__") {
         return mcp_call(mcp_handles, name, input)?
     }

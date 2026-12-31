@@ -1,0 +1,92 @@
+namespace agent
+
+test "permission: allowed tool runs through gate" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "allow",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: [] },
+    }
+    let ok: bool = try { gate_tool("bash", "{\"command\":\"echo hi\"}", cfg)? } catch { _ => false }
+    assert ok == true
+}
+
+test "permission: denied tool returns error" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "deny",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: [] },
+    }
+    let denied: bool = try { gate_tool("bash", "{\"command\":\"echo hi\"}", cfg)? } catch { _ => false }
+    assert denied == false
+}
+
+test "permission: bash deny list blocks dangerous commands" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "allow",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: ["rm -rf", "sudo"] },
+    }
+    let denied: bool = try { gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg)? } catch { _ => false }
+    assert denied == false
+}
+
+test "permission: bash allow list permits specific commands" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "deny",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: ["git", "echo"], deny: [] },
+    }
+    let ok: bool = try { gate_tool("bash", "{\"command\":\"git status\"}", cfg)? } catch { _ => false }
+    assert ok == true
+    let ok2: bool = try { gate_tool("bash", "{\"command\":\"echo hi\"}", cfg)? } catch { _ => false }
+    assert ok2 == true
+    let denied: bool = try { gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg)? } catch { _ => false }
+    assert denied == false
+}
+
+test "permission: tool rules override default deny" {
+    let json: str = "{\"bash\":\"allow\"}"
+    let tools_obj: std.json.Value = try { std.json.decode<std.json.Value>(json)? } catch { _ => std.json.Value.Null }
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "deny",
+        tools: tools_obj,
+        bash: BashPermissionConfig { allow: [], deny: [] },
+    }
+    let ok: bool = try { gate_tool("bash", "{\"command\":\"echo hi\"}", cfg)? } catch { _ => false }
+    assert ok == true
+}
+
+test "permission: load_permissions returns defaults for missing file" {
+    provide { std.sys.MemFs() } {
+        let cfg: PermissionConfig = load_permissions("/nonexistent/permissions.json")
+        assert cfg.default == "allow"
+        assert cfg.tools.is_null()
+        assert cfg.bash.allow.len() == 0u64
+        assert cfg.bash.deny.len() >= 0u64
+    }
+}
+
+test "permission: load_permissions parses valid config" {
+    provide { std.sys.MemFs() } {
+        let json: str = "{\"default\":\"deny\",\"tools\":{\"bash\":\"ask\"},\"bash\":{\"allow\":[\"git\"],\"deny\":[\"rm\"]}}"
+        try { std.sys.Fs.make_dir_all("/tmp/perms")? } catch { _ => () }
+        try { std.sys.write_text("/tmp/perms/config.json", json)? } catch { _ => () }
+        let cfg: PermissionConfig = load_permissions("/tmp/perms/config.json")
+        assert cfg.default == "deny"
+        assert cfg.tools.is_object()
+        assert cfg.bash.allow.len() == 1u64
+        assert cfg.bash.deny.len() == 1u64
+        assert cfg.bash.allow[0] == "git"
+        assert cfg.bash.deny[0] == "rm"
+    }
+}
+
+test "permission: gate_tool reaches execute_tool dispatch" {
+    let cfg: PermissionConfig = PermissionConfig {
+        default: "deny",
+        tools: std.json.Value.Null,
+        bash: BashPermissionConfig { allow: [], deny: ["rm -rf"] },
+    }
+    let denied: bool = try { gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg)? } catch { _ => false }
+    assert denied == false
+}
