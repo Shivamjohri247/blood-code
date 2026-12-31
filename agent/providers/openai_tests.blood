@@ -70,6 +70,15 @@ test "openai tool_calls deltas group into one tool call" {
     assert calls[0].id == "call_1" && calls[0].name == "bash" && calls[0].input == "{\"a\":1}"
 }
 
+test "openai stream_config permits cleartext and local for local endpoints" {
+    let local: http.StreamConfig = stream_config_openai("http://127.0.0.1:8080/v1")
+    assert local.allow_http == true && local.allow_private_ips == true
+    let global_http: http.StreamConfig = stream_config_openai("http://api.example.com/v1")
+    assert global_http.allow_http == true && global_http.allow_private_ips == false
+    let https: http.StreamConfig = stream_config_openai("https://api.openai.com/v1")
+    assert https.allow_http == false && https.allow_private_ips == false
+}
+
 test "openai build_request shapes body and stringifies arguments" {
     let req: agent.TurnRequest = agent.TurnRequest {
         model: "meta/llama-3.1-70b",

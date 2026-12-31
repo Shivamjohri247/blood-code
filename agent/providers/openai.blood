@@ -109,6 +109,13 @@ pub fn build_request_openai(req: agent.TurnRequest) -> str {
     out.into_str_lossy()
 }
 
+pub fn stream_config_openai(base_url: str) -> http.StreamConfig {
+    let parsed_url: http.Url = try { http.parse_url(base_url)? } catch { _ => http.Url { scheme: http.Scheme.Https, host: "", port: 443u16, target: "" } }
+    let allow_http: bool = parsed_url.scheme is http.Scheme.Http
+    let allow_private_ips: bool = allow_http && http.is_private(parsed_url.host)
+    http.StreamConfig { allow_http: allow_http, allow_private_ips: allow_private_ips, ..http.StreamConfig.default() }
+}
+
 pub layer OpenAi(config: OpenAiConfig): agent.Provider
     needs { http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } {
     fn stream(req: agent.TurnRequest, on_event: |agent.LlmEvent| -> bool) -> agent.TurnResult fails { agent.ProviderError } {
@@ -121,7 +128,8 @@ pub layer OpenAi(config: OpenAiConfig): agent.Provider
         }
         rq = rq.with_json_body(build_request_openai(req))
         rq = rq.with_timeout(http.ClientTimeout.streaming())
-        let s: http.HttpStream = try { http.HttpStream.open(rq, http.StreamConfig.default())? } catch { _ => fail agent.ProviderError.Transport { detail: "stream open failed" } }
+        let scfg: http.StreamConfig = stream_config_openai(config.base_url)
+        let s: http.HttpStream = try { http.HttpStream.open(rq, scfg)? } catch { _ => fail agent.ProviderError.Transport { detail: "stream open failed" } }
         defer http.HttpStream.close(move s)
         if !http.HttpStream.is_ok(s) {
             fail agent.ProviderError.BadStatus { status: http.HttpStream.status(s), body: "" }
