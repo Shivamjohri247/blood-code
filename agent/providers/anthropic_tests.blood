@@ -118,7 +118,7 @@ test "anthropic build_request escapes and shapes the body" {
 test "anthropic thinking block emits ReasoningDelta" {
     let fixture: str = std.text.join([
         sse("content_block_start", "{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"text\":\"reasoning start\"}}"),
-        sse("content_block_delta", "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\" reasoning continue\"}}"),
+        sse("content_block_delta", "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\" reasoning continue\"}}"),
         sse("content_block_stop", "{\"type\":\"content_block_stop\",\"index\":0}"),
         sse("message_stop", "{\"type\":\"message_stop\"}"),
     ], "")

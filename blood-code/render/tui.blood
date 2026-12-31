@@ -128,11 +128,9 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
                 }
             }
             if s.reasoning_buf != "" {
+                v.text("  ▸ thinking…", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes })
                 if s.reasoning_visible {
-                    v.text("  ▸ thinking…", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes })
                     v.text(s.reasoning_buf, tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes, wrap: true, width: .Fill })
-                } else {
-                    v.text("  ▸ thinking…", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes })
                 }
             }
         }
@@ -176,6 +174,7 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                         s.messages[last_idx].is_streaming = false
                     }
                     s.is_agent_running = false
+                    s.reasoning_buf = ""
                     .Redraw
                 }
                 _ => { .None }

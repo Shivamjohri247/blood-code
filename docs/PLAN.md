@@ -496,7 +496,7 @@ pub struct ToolSpec { pub name: str, pub description: str, pub schema: str }
 
 pub struct TurnRequest { pub model: str, pub system: str, pub messages: Vec<Msg>, pub tools: Vec<ToolSpec> }
 
-pub struct TurnResult { pub text: str, pub calls: Vec<ToolCall>, pub stop_reason: str, pub input_tokens: u64, pub output_tokens: u64 }
+pub struct TurnResult { pub text: str, pub reasoning: str, pub calls: Vec<ToolCall>, pub stop_reason: str, pub input_tokens: u64, pub output_tokens: u64 }
 
 pub enum ProviderError {
     NoKey { provider: str },
@@ -1248,7 +1248,7 @@ pub layer Anthropic(cfg: AnthropicConfig): agent.Provider
             }
         }
         if !cont { http.HttpStream.abort(mut s) }
-        agent.TurnResult { text: std.text.join(text_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
+        agent.TurnResult { text: std.text.join(text_parts, ""), reasoning: std.text.join(reasoning_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
     }
 }
 ```
@@ -1319,7 +1319,7 @@ pub layer OpenAi(cfg: OpenAiConfig): agent.Provider
             }
         }
         if !cont { http.HttpStream.abort(mut s) }
-        agent.TurnResult { text: std.text.join(text_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
+        agent.TurnResult { text: std.text.join(text_parts, ""), reasoning: std.text.join(reasoning_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
     }
 }
 ```
@@ -1486,7 +1486,7 @@ pub layer ScriptedProvider(script: Vec<StubTurn>): agent.Provider {
         }
         on_event(agent.LlmEvent.MessageDelta { stop_reason: turn.stop_reason })
         on_event(agent.LlmEvent.MessageStop)
-        agent.TurnResult { text: turn.text, calls: turn.calls, stop_reason: turn.stop_reason, input_tokens: 0u64, output_tokens: 0u64 }
+        agent.TurnResult { text: turn.text, reasoning: "", calls: turn.calls, stop_reason: turn.stop_reason, input_tokens: 0u64, output_tokens: 0u64 }
     }
 }
 ```

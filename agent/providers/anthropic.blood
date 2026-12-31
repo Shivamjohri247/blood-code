@@ -68,15 +68,16 @@ pub fn translate_anthropic(mut st: AnthropicState, ev: http.SseEvent) -> Vec<age
             match opt_field(c, "delta") {
                 .Some(d) => {
                     let dtype: str = cursor_str(d, "type")
-                    let is_thinking: bool = idx < st.block_types.len() && st.block_types[idx] == "thinking"
                     if dtype == "text_delta" {
                         let txt: str = cursor_str(d, "text")
                         if txt != "" {
-                            if is_thinking {
-                                out.push(agent.LlmEvent.ReasoningDelta { text: txt })
-                            } else {
-                                out.push(agent.LlmEvent.TextDelta { text: txt })
-                            }
+                            out.push(agent.LlmEvent.TextDelta { text: txt })
+                        }
+                    }
+                    if dtype == "thinking_delta" {
+                        let txt: str = cursor_str(d, "thinking")
+                        if txt != "" {
+                            out.push(agent.LlmEvent.ReasoningDelta { text: txt })
                         }
                     }
                     if dtype == "input_json_delta" {
