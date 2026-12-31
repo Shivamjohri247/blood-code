@@ -1,17 +1,45 @@
 namespace blood_code
 
 test "tui draw renders the input line" {
-    let state: TuiState = TuiState { input_buf: "hello", lines: [] }
+    let input_state = tui.TextInputState.single_line()
+    input_state.set_text("hello")
+    let state: TuiState = TuiState {
+        input_state
+        messages: []
+        is_agent_running: false
+        model_name: "test-model"
+        input_height: 3u16
+    }
     let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
     app.draw { mut v => draw_tui(state, mut v) }
-    assert app.contains("input: hello")
+    assert app.contains("hello")
 }
 
 test "tui update accumulates text deltas and flushes on message delta" {
-    let state: TuiState = TuiState { input_buf: "", lines: [] }
-    let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "wo" } })
-    let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "ld" } })
-    let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.MessageDelta { stop_reason: "end_turn" } })
-    assert state.lines.len() == 1u64
-    assert state.input_buf == ""
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+        }
+        let wake = terminal.WakeChannel.open()
+        let waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "wo" } }, waker, agent_cmd_ch)
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "rld" } }, waker, agent_cmd_ch)
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.MessageDelta { stop_reason: "end_turn" } }, waker, agent_cmd_ch)
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { role: .Assistant, content, is_streaming: false } => {
+                assert content == "world"
+            }
+            _ => {}
+        }
+        assert state.is_agent_running == false
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+    }
 }

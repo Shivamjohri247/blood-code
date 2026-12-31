@@ -2,48 +2,97 @@ namespace blood_code
 
 pub enum TuiMsg {
     LlmEvent { event: agent.LlmEvent },
-    UserInput { text: str },
     Quit,
 }
 
-pub struct TuiState { pub input_buf: str, pub lines: Vec<str> }
+pub enum AgentCmd {
+    Run { text: str },
+    Stop,
+}
+
+pub struct TuiState {
+    pub input_state: tui.TextInputState
+    pub messages: Vec<Message>
+    pub is_agent_running: bool
+    pub model_name: str
+    pub input_height: u16
+}
+
+pub struct Message {
+    pub role: Role
+    pub content: str
+    pub is_streaming: bool
+}
+
+@derive(std.Copy)
+pub enum Role { User, Assistant, System }
 
 pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: Vec<agent.McpToolHandle>) -> u8 needs { agent.Provider, std.tasks.Tasks, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.Env } {
+    let caps = terminal.caps_from_env()
+    let model_name = req.model.clone()
     let ui_cfg = tui.RunConfig { title: "blood-code" }
-    let rt = tui.Runtime.new<TuiMsg>(80u16, 24u16, ui.tokens.Theme.Dark, terminal.caps_from_env(), ui_cfg)
+    let rt = tui.Runtime.new<TuiMsg>(80u16, 24u16, ui.tokens.Theme.Dark, caps, ui_cfg)
     let wake = terminal.WakeChannel.open()
     defer terminal.WakeChannel.close(move wake)
     let waker = wake.waker()
     let inbox: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
     defer std.sync.Channel.release(move inbox)
 
-    let state = TuiState { input_buf: "", lines: [] }
-    let status: i32 = scope(max_concurrency = 1u64) {
+    let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+    defer std.sync.Channel.release(move agent_cmd_ch)
+
+    let input_state = tui.TextInputState.single_line()
+    let state = TuiState {
+        input_state
+        messages: []
+        is_agent_running: false
+        model_name
+        input_height: 3u16
+    }
+    let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
-            let _ = try { agent.run_agent(req, loop_cfg, |ev: agent.LlmEvent| -> bool {
-                match std.sync.Channel.send(inbox, TuiMsg.LlmEvent { event: ev.clone() }) {
-                    std.Result.Ok { .. } => {
-                        waker.wake()
-                        true
+            loop {
+                let cmd = try { std.sync.Channel.recv(agent_cmd_ch)? } catch { std.sync.ChannelClosed { .. } => { break () } }
+                match cmd {
+                    AgentCmd.Run { text } => {
+                        let req_clone = agent.TurnRequest {
+                            model: req.model.clone()
+                            system: req.system.clone()
+                            messages: req.messages.clone()
+                            tools: req.tools.clone()
+                            session_id: req.session_id.clone()
+                            session_dir: req.session_dir.clone()
+                            cwd: req.cwd.clone()
+                        }
+                        let loop_cfg_clone = loop_cfg
+                        let mcp_handles_clone = mcp_handles.clone()
+                        let _ = try {
+                            agent.run_agent(req_clone, loop_cfg_clone, |ev: agent.LlmEvent| -> bool {
+                                match std.sync.Channel.try_send(inbox, TuiMsg.LlmEvent { event: ev.clone() }) {
+                                    std.Result.Ok { .. } => { let _ = waker.wake(); true }
+                                    std.Result.Err { .. } => false
+                                }
+                            }, mcp_handles_clone)?
+                        } catch {
+                            _ => { let _ = waker.wake(); agent.LoopOutcome { history: [], turns: 0u64, stop_reason: "error" } }
+                        }
+                        let _ = std.sync.Channel.try_send(inbox, TuiMsg.LlmEvent { event: agent.LlmEvent.MessageDelta { stop_reason: "end_turn" } })
+                        let _ = waker.wake()
                     }
-                    std.Result.Err { .. } => false,
+                    AgentCmd.Stop => { break () }
                 }
-            }, mcp_handles.clone())? } catch {
-                agent.ProviderError.NoKey { provider } => fail agent.ProviderError.NoKey { provider }
-                agent.ProviderError.Transport { detail } => fail agent.ProviderError.Transport { detail }
-                agent.ProviderError.BadStatus { status, body } => fail agent.ProviderError.BadStatus { status, body }
-                std.sys.IoError { .. } => fail agent.ProviderError.Transport { detail: "tui agent io error" }
             }
-            let _ = std.sync.Channel.send(inbox, TuiMsg.Quit)
+            let _ = std.sync.Channel.try_send(inbox, TuiMsg.Quit)
             waker.wake()
         }
         let rc = tui.run(
             mut rt, mut state, ui_cfg, wake, inbox,
             { mut s, mut v => draw_tui(s, mut v) },
-            { mut s, move msg => update_tui(mut s, msg) },
-            { _, ev, _ => on_key_tui(ev) },
+            { mut s, move msg => update_tui(mut s, msg, waker, agent_cmd_ch) },
+            { mut s, ev, _ => on_key_tui(mut s, ev, agent_cmd_ch) },
         )
         std.sync.Channel.close(inbox)
+        let _ = std.sync.Channel.send(agent_cmd_ch, AgentCmd.Stop)
         match std.tasks.Task.join(move agent_task) {
             std.Result.Ok { .. } => rc,
             std.Result.Err { .. } => 1,
@@ -53,32 +102,61 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
 }
 
 fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
-    v.col(tui.Box { padding: .all(1) }) { mut v =>
-        for line in s.lines {
-            v.text(line)
+    v.col(tui.Box { width: .Fill, height: .Fill }) { mut v =>
+        v.row(tui.Box { width: .Fill, height: .Fixed(1), background: v.theme.raised, padding: tui.Insets.xy(1, 0) }) { mut v =>
+            v.text("blood-code", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes, bold: true })
+            v.text("  ", tui.TextOptions {})
+            v.text(s.model_name, tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes })
         }
-        v.text("input: ${s.input_buf}")
-        v.text("Enter sends, q quits", .{ dim: true })
+        v.divider(tui.DividerOptions { foreground: v.theme.border, axis: .Horizontal })
+        v.col(tui.Box { width: .Fill, height: .Fill, background: v.theme.base }) { mut v =>
+            for msg in s.messages {
+                let is_user = msg.role is Role.User
+                let fg = v.theme.text.foreground
+                let attrs = 0u16
+                v.text(if is_user { "> " } else { "  " }, tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes, bold: true })
+                v.text(msg.content, tui.TextOptions { foreground: fg, attributes: attrs, wrap: true, width: .Fill })
+                if msg.is_streaming {
+                    v.text("▌", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes })
+                }
+            }
+        }
+        v.divider(tui.DividerOptions { foreground: v.theme.border, axis: .Horizontal })
+        v.row(tui.Box { width: .Fill, height: .Fixed(s.input_height), background: v.theme.sunken, padding: tui.Insets.xy(1, 0), gap: 1 }) { mut v =>
+            let is = s.input_state.clone()
+            tui.text_input(mut v, "input", mut is, "Message...", tui.TextInputOptions {
+                width: .Fill
+                height: .Fill
+                foreground: v.theme.text.foreground
+                background: v.theme.sunken
+                border: .None
+                placeholder_color: v.theme.faint.foreground
+            })
+            v.text("Enter send  q quit", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes, dim: true, width: .Hug })
+        }
     }
 }
 
-fn update_tui(mut s: TuiState, msg: TuiMsg) -> tui.Action {
+fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: std.sync.Channel<AgentCmd>) -> tui.Action {
     match msg {
-        TuiMsg.UserInput { text } => {
-            s.input_buf = text.clone()
-            .Redraw
-        }
         TuiMsg.LlmEvent { event } => {
             match event {
                 agent.LlmEvent.TextDelta { text } => {
-                    std.text.push(mut s.input_buf, text)
-                    .None
+                    if s.messages.len() == 0u64 || s.messages[s.messages.len() - 1].role is Role.User {
+                        s.messages.push(Message { role: .Assistant, content: text.clone(), is_streaming: true })
+                    } else {
+                        let last_idx = s.messages.len() - 1
+                        std.text.push(mut s.messages[last_idx].content, text)
+                        s.messages[last_idx].is_streaming = true
+                    }
+                    .Redraw
                 }
                 agent.LlmEvent.MessageDelta { stop_reason } => {
-                    if s.input_buf != "" {
-                        s.lines.push(s.input_buf.clone())
-                        s.input_buf = ""
+                    if s.messages.len() > 0u64 && s.messages[s.messages.len() - 1].role is Role.Assistant {
+                        let last_idx = s.messages.len() - 1
+                        s.messages[last_idx].is_streaming = false
                     }
+                    s.is_agent_running = false
                     .Redraw
                 }
                 _ => { .None }
@@ -88,6 +166,42 @@ fn update_tui(mut s: TuiState, msg: TuiMsg) -> tui.Action {
     }
 }
 
-fn on_key_tui(ev: terminal.Event) -> tui.Action {
-    if tui.matches_chord(tui.chord('q', 0), ev) { .Quit } else { .None }
+fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>) -> tui.Action {
+    if ev is .Key { code, mods, kind, .. } {
+        if kind == terminal.KEY_RELEASE { return .None }
+        let ke = tui.KeyEvent { code, mods, kind }
+        let action = s.input_state.handle_key(ke)
+        match action {
+            tui.InputAction.Submit => {
+                let text = s.input_state.text()
+                if text != "" && !s.is_agent_running {
+                    s.messages.push(Message { role: .User, content: text.clone(), is_streaming: false })
+                    s.input_state.clear()
+                    s.is_agent_running = true
+                    let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text })
+                }
+                return .Redraw
+            }
+            tui.InputAction.Cancel => {
+                return .Quit
+            }
+            tui.InputAction.Changed => {
+                return .Redraw
+            }
+            tui.InputAction.None => {
+                if tui.matches_chord(tui.chord('q', 0), ev) && s.input_state.is_empty() {
+                    return tui.Action.Quit
+                }
+                if tui.matches_chord(tui.chord(terminal.KEY_ESCAPE, 0), ev) {
+                    if s.is_agent_running {
+                        return tui.Action.None
+                    } else {
+                        return tui.Action.Quit
+                    }
+                }
+                tui.Action.None
+            }
+        }
+    }
+    .None
 }
