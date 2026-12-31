@@ -34,6 +34,10 @@ pub struct TuiState {
     pub permission_mode: str
     pub tokens: u64
     pub feedback: str
+    pub session_mode: str
+    pub session_git_branch: str
+    pub session_worktree: str
+    pub session_name: str
 }
 
 pub struct Message {
@@ -45,7 +49,7 @@ pub struct Message {
 @derive(std.Copy)
 pub enum Role { User, Assistant, System }
 
-pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: Vec<agent.McpToolHandle>) -> u8 needs { agent.Provider, std.tasks.Tasks, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.Env } {
+pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: Vec<agent.McpToolHandle>, move session_mode: str, move session_git_branch: str, move session_worktree: str, move session_name: str) -> u8 needs { agent.Provider, std.tasks.Tasks, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.Env } {
     let caps = terminal.caps_from_env()
     let model_name = req.model.clone()
     let ui_cfg = tui.RunConfig { title: "blood-code" }
@@ -80,6 +84,10 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         permission_mode: "ask"
         tokens: 0u64
         feedback: ""
+        session_mode: session_mode
+        session_git_branch: session_git_branch
+        session_worktree: session_worktree
+        session_name: session_name
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -237,6 +245,22 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
         v.divider(tui.DividerOptions { foreground: border_fg, axis: .Horizontal })
 
         let mode_badge = s.permission_mode
+        let session_info = ""
+        if s.session_name != "" {
+            std.text.push(mut session_info, "Session: ")
+            std.text.push(mut session_info, s.session_name)
+            std.text.push(mut session_info, "  ")
+        }
+        if s.session_mode != "" && s.session_mode != "auto" {
+            std.text.push(mut session_info, "Mode: ")
+            std.text.push(mut session_info, s.session_mode)
+            std.text.push(mut session_info, "  ")
+        }
+        if s.session_git_branch != "" {
+            std.text.push(mut session_info, "Branch: ")
+            std.text.push(mut session_info, s.session_git_branch)
+            std.text.push(mut session_info, "  ")
+        }
         let tokens_str = ""
         std.text.push(mut tokens_str, "Tokens: ")
         let sb: std.text.Builder = std.text.Builder.new()
@@ -248,6 +272,10 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
         v.row(tui.Box { width: .Fill, height: .Fixed(1), background: raised_bg, padding: tui.Insets.xy(1, 0) }) { mut v =>
             v.text(mode_badge, tui.TextOptions { foreground: accent_fg, attributes: accent_attrs, bold: true })
             v.text("  ", tui.TextOptions {})
+            if session_info != "" {
+                v.text(session_info, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
+                v.text("  ", tui.TextOptions {})
+            }
             v.text(tokens_str, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
             if feedback != "" {
                 v.text("  ", tui.TextOptions {})

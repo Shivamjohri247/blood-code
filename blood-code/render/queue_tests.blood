@@ -24,6 +24,10 @@ test "tui queues message when agent running" {
             permission_mode: "ask"
             tokens: 0u64
             feedback: ""
+        session_mode: ""
+        session_git_branch: ""
+        session_worktree: ""
+        session_name: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -63,6 +67,10 @@ test "tui drains queue after agent finishes" {
             permission_mode: "ask"
             tokens: 0u64
             feedback: ""
+        session_mode: ""
+        session_git_branch: ""
+        session_worktree: ""
+        session_name: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -103,6 +111,10 @@ test "tui clears queue on agent error" {
             permission_mode: "ask"
             tokens: 0u64
             feedback: ""
+        session_mode: ""
+        session_git_branch: ""
+        session_worktree: ""
+        session_name: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()

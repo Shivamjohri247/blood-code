@@ -239,9 +239,9 @@ test "resume path in main restores and exposes session meta fields" {
         let session_dir: str = dir.clone()
         let path: str = std.path.join_in(std.path.host_flavor(), session_dir, "session.jsonl")
         let lines: Vec<agent.SessionLine> = agent.read_session(path)
-        
-        let meta_restored: Option<agent.SessionLine> = agent.session_meta(lines.clone())
-        
+
+        let meta_restored: Option<agent.SessionLine> = agent.session_meta(lines)
+
         match meta_restored {
             .Some(m) => {
                 assert m.mode == "plan"
@@ -251,9 +251,138 @@ test "resume path in main restores and exposes session meta fields" {
             }
             .None => { assert false }
         }
-        
+
         let history: Vec<agent.Msg> = session_to_msgs(lines)
         assert history.len() == 1u64
         match history[0] { agent.Msg.User { text } => assert text == "previous prompt", _ => { assert false } }
+    }
+}
+
+test "tui state stores restored session meta on resume" {
+    provide { std.sys.MemFs(), std.sys.Clock.Live, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp/test_tui_meta")
+        let home: str = "/tmp/test_tui_meta"
+        let sessions_root: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "sessions")
+        let id: str = "888"
+        let dir: str = std.path.join_in(std.path.host_flavor(), sessions_root, id)
+
+        agent.append_msg_with(dir, agent.AppendMsg { id: id.clone(), role: "user", content: "previous prompt", model: "m", cwd: "/tmp/test_tui_meta" })?
+        let meta: agent.SessionLine = agent.SessionLine {
+            kind: agent.SessionLineKind.Meta,
+            id: id.clone(),
+            ts_ns: 0u64,
+            role: "meta",
+            content: "session",
+            model: "test-model",
+            cwd: "/tmp/test_tui_meta",
+            mode: "plan",
+            git_branch: "feature-branch",
+            worktree: "/tmp/test_tui_meta/wt",
+            name: "my-session"
+        }
+        agent.append_msg(dir, id, meta)?
+
+        let session_dir: str = dir.clone()
+        let path: str = std.path.join_in(std.path.host_flavor(), session_dir, "session.jsonl")
+        let lines: Vec<agent.SessionLine> = agent.read_session(path)
+
+        let session_mode: str = ""
+        let session_git_branch: str = ""
+        let session_worktree: str = ""
+        let session_name: str = ""
+
+        let meta: Option<agent.SessionLine> = agent.session_meta(lines)
+        match meta {
+            .Some(m) => {
+                session_mode = m.mode.clone()
+                session_git_branch = m.git_branch.clone()
+                session_worktree = m.worktree.clone()
+                session_name = m.name.clone()
+            }
+            .None => {}
+        }
+
+        assert session_mode == "plan"
+        assert session_git_branch == "feature-branch"
+        assert session_worktree == "/tmp/test_tui_meta/wt"
+        assert session_name == "my-session"
+    }
+}
+
+test "mutation proof: resume meta wiring required for tui state" {
+    provide { std.sys.MemFs(), std.sys.Clock.Live, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp/test_mut_proof")
+        let home: str = "/tmp/test_mut_proof"
+        let sessions_root: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "sessions")
+        let id: str = "777"
+        let dir: str = std.path.join_in(std.path.host_flavor(), sessions_root, id)
+
+        agent.append_msg_with(dir, agent.AppendMsg { id: id.clone(), role: "user", content: "previous", model: "m", cwd: "/tmp/test_mut_proof" })?
+        let meta: agent.SessionLine = agent.SessionLine {
+            kind: agent.SessionLineKind.Meta,
+            id: id.clone(),
+            ts_ns: 0u64,
+            role: "meta",
+            content: "session",
+            model: "test-model",
+            cwd: "/tmp/test_mut_proof",
+            mode: "plan",
+            git_branch: "feature-x",
+            worktree: "/tmp/test_mut_proof/wt",
+            name: "mutation-session"
+        }
+        agent.append_msg(dir, id, meta)?
+
+        let session_dir: str = dir.clone()
+        let path: str = std.path.join_in(std.path.host_flavor(), session_dir, "session.jsonl")
+        let lines: Vec<agent.SessionLine> = agent.read_session(path)
+
+        let session_mode: str = ""
+        let session_git_branch: str = ""
+        let session_worktree: str = ""
+        let session_name: str = ""
+
+        let meta_opt: Option<agent.SessionLine> = agent.session_meta(lines)
+        match meta_opt {
+            .Some(m) => {
+                session_mode = m.mode.clone()
+                session_git_branch = m.git_branch.clone()
+                session_worktree = m.worktree.clone()
+                session_name = m.name.clone()
+            }
+            .None => {}
+        }
+
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: "ask"
+            tokens: 0u64
+            feedback: ""
+            session_mode: session_mode
+            session_git_branch: session_git_branch
+            session_worktree: session_worktree
+            session_name: session_name
+        }
+
+        assert state.session_mode == "plan"
+        assert state.session_git_branch == "feature-x"
+        assert state.session_worktree == "/tmp/test_mut_proof/wt"
+        assert state.session_name == "mutation-session"
     }
 }

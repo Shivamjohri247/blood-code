@@ -83,10 +83,24 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
         agent.session_id()
     }
     let session_dir: str = agent.session_dir(session_id)
+    let session_mode: str = ""
+    let session_git_branch: str = ""
+    let session_worktree: str = ""
+    let session_name: str = ""
+
     let history: Vec<agent.Msg> = if resume_or_continue {
         let path: str = std.path.join_in(std.path.host_flavor(), session_dir, "session.jsonl")
         let lines: Vec<agent.SessionLine> = agent.read_session(path)
-        let _meta: Option<agent.SessionLine> = agent.session_meta(lines.clone())
+        let meta: Option<agent.SessionLine> = agent.session_meta(lines)
+        match meta {
+            .Some(m) => {
+                session_mode = m.mode.clone()
+                session_git_branch = m.git_branch.clone()
+                session_worktree = m.worktree.clone()
+                session_name = m.name.clone()
+            }
+            .None => {}
+        }
         let h: Vec<agent.Msg> = session_to_msgs(lines)
         if h.len() == 0u64 { [agent.Msg.User { text: prompt.clone() }] } else { h }
     } else {
@@ -142,7 +156,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     base_url: resolved.base_url.clone(),
                 }
                 provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
-                    let status = run_tui(req, cfg, mcp_handles)
+                    let status = run_tui(req, cfg, mcp_handles, session_mode, session_git_branch, session_worktree, session_name)
                     if status == 0u8 { 0u8 } else { 1u8 }
                 }
             }
@@ -154,7 +168,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     referer: resolved.referer.clone(),
                 }
                 provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
-                    let status = run_tui(req, cfg, mcp_handles)
+                    let status = run_tui(req, cfg, mcp_handles, session_mode, session_git_branch, session_worktree, session_name)
                     if status == 0u8 { 0u8 } else { 1u8 }
                 }
             }
