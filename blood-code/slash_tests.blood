@@ -309,6 +309,7 @@ test "cost slash shows accumulated cost and tokens" {
             session_id: ""
             session_dir: ""
             cwd: ""
+            subagents: []
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Cost, agent_cmd_ch)
@@ -353,6 +354,7 @@ test "usage slash shows accumulated tokens" {
             session_id: ""
             session_dir: ""
             cwd: ""
+            subagents: []
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Usage, agent_cmd_ch)
@@ -397,6 +399,7 @@ test "model slash without args shows available models for current provider" {
             session_id: ""
             session_dir: ""
             cwd: ""
+            subagents: []
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "", effort: "" }, agent_cmd_ch)
@@ -441,6 +444,7 @@ test "model slash without args shows openai models for openai model" {
             session_id: ""
             session_dir: ""
             cwd: ""
+            subagents: []
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "", effort: "" }, agent_cmd_ch)
@@ -485,6 +489,7 @@ test "model slash with name changes model_name field" {
             session_id: ""
             session_dir: ""
             cwd: ""
+            subagents: []
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "gpt-4o-mini", effort: "" }, agent_cmd_ch)
@@ -530,6 +535,7 @@ test "model slash with effort includes effort in message" {
             session_id: ""
             session_dir: ""
             cwd: ""
+            subagents: []
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "gpt-4o", effort: "high" }, agent_cmd_ch)

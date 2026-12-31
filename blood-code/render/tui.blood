@@ -4,6 +4,9 @@ pub enum TuiMsg {
     LlmEvent { event: agent.LlmEvent },
     Quit,
     PermissionResponse { choice: PermissionMenuChoice },
+    SubagentSpawned { id: str, prompt: str },
+    SubagentCompleted { id: str, result: str },
+    SubagentFailed { id: str, error: str },
 }
 
 pub enum AgentCmd {
@@ -14,6 +17,16 @@ pub enum AgentCmd {
 
 @derive(std.Copy, std.Eq)
 pub enum PermissionMenuChoice { Yes, YesDontAsk, YesAutoAllow, NoComment }
+
+@derive(std.Copy)
+pub enum SubagentStatus { Running, Completed, Failed }
+
+pub struct SubagentInfo {
+    pub id: str
+    pub prompt: str
+    pub status: SubagentStatus
+    pub result: str
+}
 
 pub struct TuiState {
     pub input_state: tui.TextInputState
@@ -45,6 +58,7 @@ pub struct TuiState {
     pub session_worktree: str
     pub session_name: str
     pub cwd: str
+    pub subagents: Vec<SubagentInfo>
 }
 
 pub struct Message {
@@ -101,6 +115,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         session_id: session_id
         session_dir: session_dir
         cwd: cwd
+        subagents: []
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -130,7 +145,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                                     std.Result.Ok { .. } => { let _ = waker.wake(); true }
                                     std.Result.Err { .. } => false
                                 }
-                            }, mcp_handles_clone)?
+                            }, |_: agent.HookEvent| -> bool { true }, mcp_handles_clone)?
                         } catch {
                             _ => { let _ = waker.wake(); agent.LoopOutcome { history: history.clone(), turns: 0u64, stop_reason: "error" } }
                         }
@@ -294,6 +309,21 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
                 v.text("  ", tui.TextOptions {})
             }
             v.text(tokens_str, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
+            let running_count: u64 = 0u64
+            for sa in s.subagents {
+                if sa.status is SubagentStatus.Running { running_count = running_count + 1u64 }
+            }
+            if running_count > 0u64 {
+                let sub_str = "  Subagents: "
+                let sb: std.text.Builder = std.text.Builder.new()
+                std.text.Builder.push_u64(mut sb, running_count)
+                let count_str: str = std.text.Builder.finish(move sb)
+                let full = ""
+                std.text.push(mut full, sub_str)
+                std.text.push(mut full, count_str)
+                std.text.push(mut full, " running")
+                v.text(full, tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
+            }
             if feedback != "" {
                 v.text("  ", tui.TextOptions {})
                 v.text(feedback, tui.TextOptions { foreground: accent_fg, attributes: accent_attrs | 2u16, bold: true })
@@ -401,6 +431,44 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
             }
             s.permission_tool_name = ""
             s.permission_tool_input = ""
+            .Redraw
+        }
+        TuiMsg.SubagentSpawned { id, prompt } => {
+            let id_owned = id.clone()
+            let prompt_owned = prompt.clone()
+            let info = SubagentInfo { id: id_owned, prompt: prompt_owned, status: SubagentStatus.Running, result: "" }
+            s.subagents.push(info)
+            s.feedback = "Subagent started"
+            .Redraw
+        }
+        TuiMsg.SubagentCompleted { id, result } => {
+            let id_owned = id.clone()
+            let result_owned = result.clone()
+            let idx: u64 = 0u64
+            while idx < s.subagents.len() {
+                if s.subagents[idx].id == id_owned {
+                    s.subagents[idx].status = SubagentStatus.Completed
+                    s.subagents[idx].result = result_owned
+                    break ()
+                }
+                idx = idx + 1u64
+            }
+            s.feedback = "Subagent completed"
+            .Redraw
+        }
+        TuiMsg.SubagentFailed { id, error } => {
+            let id_owned = id.clone()
+            let error_owned = error.clone()
+            let idx: u64 = 0u64
+            while idx < s.subagents.len() {
+                if s.subagents[idx].id == id_owned {
+                    s.subagents[idx].status = SubagentStatus.Failed
+                    s.subagents[idx].result = error_owned
+                    break ()
+                }
+                idx = idx + 1u64
+            }
+            s.feedback = "Subagent failed"
             .Redraw
         }
     }
@@ -523,6 +591,10 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
         }
         if (mods & terminal.MOD_CTRL) != 0 && code == 't' {
             s.reasoning_visible = !s.reasoning_visible
+            return .Redraw
+        }
+        if (mods & terminal.MOD_CTRL) != 0 && code == 's' {
+            s.messages.push(Message { role: .System, content: show_subagents(s.subagents), is_streaming: false })
             return .Redraw
         }
         if (mods & terminal.MOD_SHIFT) != 0 && code == terminal.KEY_TAB {
@@ -664,6 +736,30 @@ fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync
             s.messages.push(Message { role: .System, content: msg, is_streaming: false })
         }
     }
+}
+
+fn show_subagents(subagents: Vec<SubagentInfo>) -> str {
+    if subagents.len() == 0u64 { return "No subagents" }
+    let sb: std.text.Builder = std.text.Builder.new()
+    std.text.Builder.push_str(mut sb, "Subagents:")
+    for sa in subagents {
+        std.text.Builder.push_str(mut sb, "\n  ")
+        std.text.Builder.push_str(mut sb, sa.id)
+        std.text.Builder.push_str(mut sb, " [")
+        let status_str = match sa.status {
+            SubagentStatus.Running => "running",
+            SubagentStatus.Completed => "done",
+            SubagentStatus.Failed => "failed",
+        }
+        std.text.Builder.push_str(mut sb, status_str)
+        std.text.Builder.push_str(mut sb, "] ")
+        std.text.Builder.push_str(mut sb, sa.prompt)
+        if sa.result != "" {
+            std.text.Builder.push_str(mut sb, " -> ")
+            std.text.Builder.push_str(mut sb, sa.result)
+        }
+    }
+    std.text.Builder.finish(move sb)
 }
 
 fn estimate_cost(model: str, input_tokens: u64, output_tokens: u64, reasoning_tokens: u64) -> f64 {

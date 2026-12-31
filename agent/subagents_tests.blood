@@ -42,3 +42,21 @@ test "tool_task parses input and returns subagent summary" {
         assert result == "SUMMARY"
     }
 }
+
+test "subagent runs in isolation with own history" {
+    provide { ScriptedProvider([
+        StubTurn { text: "inner result", calls: [], stop_reason: "end_turn" },
+    ]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.Tasks.Deterministic, std.sys.Dns.Memory, std.sys.Env.Test } {
+        let result: str = run_subagent("inner task", "model", "system prompt", |_| true)?
+        assert result == "inner result"
+    }
+}
+
+test "subagent does not have task tool available" {
+    let specs: Vec<ToolSpec> = tool_specs_subagent()
+    let has_task: bool = false
+    for s in specs {
+        if s.name == "task" { has_task = true }
+    }
+    assert has_task == false
+}

@@ -22,7 +22,7 @@ pub fn main() -> u8 needs { std.sys.Host } {
             model: "test", system: "", messages: [agent.Msg.User { text: "run 50 tools" }],
             tools: agent.tool_specs([]), session_id: "perf_heavy", session_dir: "/tmp/perf_heavy", cwd: ".", permission_mode: "auto", effort: ""
         }
-        let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 51u64 }, |_| true, [])? } catch { _ => agent.LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+        let _o: agent.LoopOutcome = try { agent.run_agent(req, agent.LoopConfig { max_turns: 51u64 }, |_| true, |_: agent.HookEvent| -> bool { true }, [])? } catch { _ => agent.LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
         0u8
     }
 }

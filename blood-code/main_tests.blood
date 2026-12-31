@@ -395,6 +395,7 @@ test "mutation proof: resume meta wiring required for tui state" {
             session_id: session_id
             session_dir: session_dir
             cwd: "/tmp/test_mut_proof"
+            subagents: []
         }
 
         assert state.session_mode == "plan"

@@ -33,6 +33,7 @@ test "tui permission menu shows on ask" {
         session_id: ""
         session_dir: ""
         cwd: ""
+            subagents: []
         }
         let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(60, 20)
         app.draw { mut v => draw_tui(state, mut v) }
@@ -81,6 +82,7 @@ test "tui permission menu selection changes on up down" {
         session_id: ""
         session_dir: ""
         cwd: ""
+            subagents: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -136,6 +138,7 @@ test "tui permission menu enter selects current option" {
         session_id: ""
         session_dir: ""
         cwd: ""
+            subagents: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()

@@ -34,6 +34,7 @@ test "tui queues message when agent running" {
         session_id: ""
         session_dir: ""
         cwd: ""
+            subagents: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -83,6 +84,7 @@ test "tui drains queue after agent finishes" {
         session_id: ""
         session_dir: ""
         cwd: ""
+            subagents: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -133,6 +135,7 @@ test "tui clears queue on agent error" {
         session_id: ""
         session_dir: ""
         cwd: ""
+            subagents: []
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()

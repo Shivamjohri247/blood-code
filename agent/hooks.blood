@@ -1,0 +1,8 @@
+namespace agent
+
+pub enum HookEvent {
+    PreToolUse { tool_name: str, tool_input: str }
+    PostToolUse { tool_name: str, tool_input: str, tool_output: str, is_error: bool }
+    Stop { stop_reason: str }
+    UserPromptSubmit { prompt: str }
+}

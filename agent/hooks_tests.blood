@@ -1,0 +1,40 @@
+namespace agent
+
+test "hook PreToolUse carries tool_name and tool_input" {
+    let ev = HookEvent.PreToolUse { tool_name: "bash", tool_input: "{\"cmd\":\"echo hi\"}" }
+    match ev {
+        HookEvent.PreToolUse { tool_name, tool_input } => {
+            assert tool_name == "bash"
+            assert tool_input == "{\"cmd\":\"echo hi\"}"
+        }
+        _ => {}
+    }
+}
+
+test "hook PostToolUse carries tool_name, tool_output, is_error" {
+    let ev = HookEvent.PostToolUse { tool_name: "bash", tool_input: "{}", tool_output: "output", is_error: false }
+    match ev {
+        HookEvent.PostToolUse { tool_name, tool_output, is_error, .. } => {
+            assert tool_name == "bash"
+            assert tool_output == "output"
+            assert is_error == false
+        }
+        _ => {}
+    }
+}
+
+test "hook Stop carries stop_reason" {
+    let ev = HookEvent.Stop { stop_reason: "end_turn" }
+    match ev {
+        HookEvent.Stop { stop_reason } => { assert stop_reason == "end_turn" }
+        _ => {}
+    }
+}
+
+test "hook UserPromptSubmit carries prompt" {
+    let ev = HookEvent.UserPromptSubmit { prompt: "hello" }
+    match ev {
+        HookEvent.UserPromptSubmit { prompt } => { assert prompt == "hello" }
+        _ => {}
+    }
+}

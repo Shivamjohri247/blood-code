@@ -5,7 +5,7 @@ pub struct LoopConfig { pub max_turns: u64 = 8u64 }
 
 pub struct LoopOutcome { pub history: Vec<Msg>, pub turns: u64, pub stop_reason: str }
 
-pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, move pool: McpPool) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, move pool: McpPool) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let model: str = req.model
     let system: str = req.system
     let tools: Vec<ToolSpec> = tool_specs(pool.handles)
@@ -13,6 +13,12 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
     let turns: u64 = 0u64
     let stop_reason: str = ""
     let current_pool: McpPool = pool
+    for m in req.messages {
+        match m {
+            Msg.User { text } => { if !hook_handler(HookEvent.UserPromptSubmit { prompt: text.clone() }) { drop_pool(move current_pool); fail ProviderError.Transport { detail: "hook rejected user prompt" } } }
+            _ => {}
+        }
+    }
     loop {
         turns = turns + 1u64
         let compressed: Vec<Msg> = try { maybe_compress(move history)? } catch {
@@ -48,10 +54,12 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
                 "manual" => PermissionMode.Manual,
                 _ => PermissionMode.Auto,
             }
+            if !hook_handler(HookEvent.PreToolUse { tool_name: call.name.clone(), tool_input: call.input.clone() }) { drop_pool(move current_pool); fail ProviderError.Transport { detail: "hook rejected tool: ${call.name}" } }
             let (content, new_pool): (str, McpPool) = try { execute_tool(call.name, call.input, move current_pool, mode)? } catch {
                 ToolError { detail } => { is_error = true; (detail, McpPool { handles: [], connections: [] }) }
             }
             current_pool = new_pool
+            if !hook_handler(HookEvent.PostToolUse { tool_name: call.name.clone(), tool_input: call.input.clone(), tool_output: content.clone(), is_error: is_error }) { drop_pool(move current_pool); fail ProviderError.Transport { detail: "hook rejected post-tool: ${call.name}" } }
             history.push(Msg.ToolResult { call_id: call.id.clone(), content: content.clone(), is_error: is_error })
             if req.session_dir != "" { try { append_msg_with(req.session_dir, move agent.AppendMsg { id: req.session_id.clone(), role: "tool_result", content: content, model: req.model.clone(), cwd: req.cwd.clone() })? } catch { _ => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "session write error" } } } }
             call_idx = call_idx + 1u64
@@ -61,11 +69,12 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
             break ()
         }
     }
+    if !hook_handler(HookEvent.Stop { stop_reason: stop_reason.clone() }) { drop_pool(move current_pool); fail ProviderError.Transport { detail: "hook rejected stop" } }
     drop_pool(move current_pool)
     LoopOutcome { history: history, turns: turns, stop_reason: stop_reason }
 }
 
-pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, move handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, move handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let pool: McpPool = McpPool { handles: handles, connections: [] }
-    run_agent_pool(req, config, on_event, move pool)?
+    run_agent_pool(req, config, on_event, hook_handler, move pool)?
 }
