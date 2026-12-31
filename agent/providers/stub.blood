@@ -22,6 +22,6 @@ pub layer ScriptedProvider(script: Vec<StubTurn>): agent.Provider {
         }
         on_event(agent.LlmEvent.MessageDelta { stop_reason: turn.stop_reason.clone() })
         on_event(agent.LlmEvent.MessageStop)
-        agent.TurnResult { text: turn.text, calls: turn.calls, stop_reason: turn.stop_reason, input_tokens: 0u64, output_tokens: 0u64 }
+        agent.TurnResult { text: turn.text, reasoning: "", calls: turn.calls, stop_reason: turn.stop_reason, input_tokens: 0u64, output_tokens: 0u64 }
     }
 }

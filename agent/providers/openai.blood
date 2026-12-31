@@ -31,7 +31,7 @@ pub fn translate_openai(mut st: OpenAiState, ev: http.SseEvent) -> Vec<agent.Llm
                         .None => {}
                     }
                     match opt_field(d, "reasoning_content") {
-                        .Some(ct) => { let txt: str = try { ct.as_str()? } catch { std.json.Bad { .. } => "" }; if txt != "" { out.push(agent.LlmEvent.TextDelta { text: txt }) } }
+                        .Some(ct) => { let txt: str = try { ct.as_str()? } catch { std.json.Bad { .. } => "" }; if txt != "" { out.push(agent.LlmEvent.ReasoningDelta { text: txt }) } }
                         .None => {}
                     }
                     match opt_field(d, "tool_calls") {
@@ -142,6 +142,7 @@ pub layer OpenAi(config: OpenAiConfig): agent.Provider
         let parser: http.SseParser = http.SseParser.new()
         let st: OpenAiState = OpenAiState { slot_idx: [], slot_ids: [] }
         let text_parts: Vec<str> = []
+        let reasoning_parts: Vec<str> = []
         let starts: Vec<agent.CallStart> = []
         let pairs: Vec<agent.PartialPair> = []
         let stop_reason: str = ""
@@ -157,6 +158,7 @@ pub layer OpenAi(config: OpenAiConfig): agent.Provider
                     for e in evs {
                         match e {
                             agent.LlmEvent.TextDelta { text } => text_parts.push(text.clone())
+                            agent.LlmEvent.ReasoningDelta { text } => reasoning_parts.push(text.clone())
                             agent.LlmEvent.ToolUseStart { id, name } => starts.push(agent.CallStart { id: id.clone(), name: name.clone() })
                             agent.LlmEvent.ToolInputJson { id, partial } => pairs.push(agent.PartialPair { id: id.clone(), text: partial.clone() })
                             agent.LlmEvent.MessageDelta { stop_reason: sr } => stop_reason = sr.clone()
@@ -170,7 +172,7 @@ pub layer OpenAi(config: OpenAiConfig): agent.Provider
             }
         }
         if !cont { http.HttpStream.abort(mut s) }
-        agent.TurnResult { text: std.text.join(text_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
+        agent.TurnResult { text: std.text.join(text_parts, ""), reasoning: std.text.join(reasoning_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
     }
 }
 

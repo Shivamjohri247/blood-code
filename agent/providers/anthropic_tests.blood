@@ -39,6 +39,17 @@ priv fn texts(evs: Vec<agent.LlmEvent>) -> str {
     out
 }
 
+priv fn reasoning_texts(evs: Vec<agent.LlmEvent>) -> str {
+    let out: str = ""
+    for e in evs {
+        match e {
+            agent.LlmEvent.ReasoningDelta { text } => { std.text.push(mut out, text) }
+            _ => {}
+        }
+    }
+    out
+}
+
 test "anthropic text stream joins deltas" {
     let fixture: str = std.text.join([
         sse("message_start", "{\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":25,\"output_tokens\":1}}}"),
@@ -102,4 +113,16 @@ test "anthropic build_request escapes and shapes the body" {
     assert std.text.contains(body, "\"system\":\"be nice\"")
     assert std.text.contains(body, "hi \\\"there\\\"")
     assert std.text.contains(body, "\"input_schema\":{\"type\":\"object\"}")
+}
+
+test "anthropic thinking block emits ReasoningDelta" {
+    let fixture: str = std.text.join([
+        sse("content_block_start", "{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"text\":\"reasoning start\"}}"),
+        sse("content_block_delta", "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\" reasoning continue\"}}"),
+        sse("content_block_stop", "{\"type\":\"content_block_stop\",\"index\":0}"),
+        sse("message_stop", "{\"type\":\"message_stop\"}"),
+    ], "")
+    let evs: Vec<agent.LlmEvent> = run(fixture)
+    assert reasoning_texts(evs) == "reasoning start reasoning continue"
+    assert texts(evs) == ""
 }

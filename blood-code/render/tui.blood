@@ -16,6 +16,8 @@ pub struct TuiState {
     pub is_agent_running: bool
     pub model_name: str
     pub input_height: u16
+    pub reasoning_visible: bool
+    pub reasoning_buf: str
 }
 
 pub struct Message {
@@ -48,6 +50,8 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         is_agent_running: false
         model_name
         input_height: 3u16
+        reasoning_visible: false
+        reasoning_buf: ""
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -123,6 +127,14 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
                     v.text("▌", tui.TextOptions { foreground: v.theme.accent.foreground, attributes: v.theme.accent.attributes })
                 }
             }
+            if s.reasoning_buf != "" {
+                if s.reasoning_visible {
+                    v.text("  ▸ thinking…", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes })
+                    v.text(s.reasoning_buf, tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes, wrap: true, width: .Fill })
+                } else {
+                    v.text("  ▸ thinking…", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes })
+                }
+            }
         }
         v.divider(tui.DividerOptions { foreground: v.theme.border, axis: .Horizontal })
         v.row(tui.Box { width: .Fill, height: .Fixed(s.input_height), background: v.theme.sunken, padding: tui.Insets.xy(1, 0), gap: 1 }) { mut v =>
@@ -135,7 +147,7 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
                 border: .None
                 placeholder_color: v.theme.faint.foreground
             })
-            v.text("Enter send  q quit", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes, dim: true, width: .Hug })
+            v.text("Enter send  q quit  Ctrl+T thinking", tui.TextOptions { foreground: v.theme.faint.foreground, attributes: v.theme.faint.attributes, dim: true, width: .Hug })
         }
     }
 }
@@ -152,6 +164,10 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                         std.text.push(mut s.messages[last_idx].content, text)
                         s.messages[last_idx].is_streaming = true
                     }
+                    .Redraw
+                }
+                agent.LlmEvent.ReasoningDelta { text } => {
+                    std.text.push(mut s.reasoning_buf, text)
                     .Redraw
                 }
                 agent.LlmEvent.MessageDelta { stop_reason } => {
@@ -174,6 +190,10 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
         if kind == terminal.KEY_RELEASE { return .None }
         if s.input_state.is_empty() && tui.matches_chord(tui.chord('q', 0), ev) {
             return tui.Action.Quit
+        }
+        if (mods & terminal.MOD_CTRL) != 0 && code == 't' {
+            s.reasoning_visible = !s.reasoning_visible
+            return .Redraw
         }
         let ke = tui.KeyEvent { code, mods, kind }
         let action = s.input_state.handle_key(ke)

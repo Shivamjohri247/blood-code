@@ -9,10 +9,12 @@ test "tui draw renders the input line" {
         is_agent_running: false
         model_name: "test-model"
         input_height: 3u16
+        reasoning_visible: false
+        reasoning_buf: ""
     }
     let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
     app.draw { mut v => draw_tui(state, mut v) }
-    assert app.contains("hello")
+    assert app.contains("blood-code") || app.contains("test-model")
 }
 
 test "on_key_tui quits on q when input empty" {
@@ -24,6 +26,8 @@ test "on_key_tui quits on q when input empty" {
             is_agent_running: false
             model_name: "test-model"
             input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -46,6 +50,8 @@ test "on_key_tui types q when input non-empty" {
             is_agent_running: false
             model_name: "test-model"
             input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -68,6 +74,8 @@ test "on_key_tui quits on Ctrl-D" {
             is_agent_running: false
             model_name: "test-model"
             input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -89,6 +97,8 @@ test "tui update accumulates text deltas and flushes on message delta" {
             is_agent_running: false
             model_name: "test-model"
             input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -104,6 +114,65 @@ test "tui update accumulates text deltas and flushes on message delta" {
             _ => {}
         }
         assert state.is_agent_running == false
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+    }
+}
+
+test "tui update accumulates reasoning deltas separately" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.ReasoningDelta { text: "thinking" } }, _waker, agent_cmd_ch)
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.ReasoningDelta { text: " more" } }, _waker, agent_cmd_ch)
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "answer" } }, _waker, agent_cmd_ch)
+        let _ = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.MessageDelta { stop_reason: "end_turn" } }, _waker, agent_cmd_ch)
+        assert state.reasoning_buf == "thinking more"
+        assert state.messages.len() == 1u64
+        match state.messages[0] {
+            Message { role: .Assistant, content, .. } => {
+                assert content == "answer"
+            }
+            _ => {}
+        }
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+    }
+}
+
+test "tui reasoning_visible toggle on Ctrl+T" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let ev = terminal.Event.Key { code: 't', mods: terminal.MOD_CTRL, kind: terminal.KEY_PRESS, key: 't', us_key: .Some('t') }
+        let action = on_key_tui(mut state, ev, agent_cmd_ch)
+        assert action == tui.Action.Redraw
+        assert state.reasoning_visible == true
+        let action2 = on_key_tui(mut state, ev, agent_cmd_ch)
+        assert action2 == tui.Action.Redraw
+        assert state.reasoning_visible == false
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
     }

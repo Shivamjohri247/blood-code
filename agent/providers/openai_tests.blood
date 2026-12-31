@@ -37,6 +37,17 @@ priv fn oai_texts(evs: Vec<agent.LlmEvent>) -> str {
     out
 }
 
+priv fn oai_reasoning(evs: Vec<agent.LlmEvent>) -> str {
+    let out: str = ""
+    for e in evs {
+        match e {
+            agent.LlmEvent.ReasoningDelta { text } => { std.text.push(mut out, text) }
+            _ => {}
+        }
+    }
+    out
+}
+
 test "openai text stream joins content deltas and stops on finish_reason" {
     let fixture: str = std.text.join([
         oai_sse("{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello\"},\"finish_reason\":null}]}"),
@@ -57,7 +68,8 @@ test "openai text stream emits reasoning_content deltas when content is empty" {
         oai_sse("[DONE]"),
     ], "")
     let evs: Vec<agent.LlmEvent> = oai_run(fixture)
-    assert oai_texts(evs) == "The answer"
+    assert oai_texts(evs) == ""
+    assert oai_reasoning(evs) == "The answer"
 }
 
 test "openai tool_calls deltas group into one tool call" {

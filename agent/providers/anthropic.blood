@@ -2,7 +2,7 @@ namespace agent
 
 pub struct AnthropicConfig { pub api_key: str, pub model: str, pub base_url: str }
 
-pub struct AnthropicState { pub block_ids: Vec<str> = [] }
+pub struct AnthropicState { pub block_ids: Vec<str> = [], pub block_types: Vec<str> = [] }
 
 priv fn opt_field(c: std.json.Cursor, key: str) -> Option<std.json.Cursor> {
     try { c.opt_field(key)? } catch { std.json.Bad { .. } => Option.None }
@@ -43,12 +43,20 @@ pub fn translate_anthropic(mut st: AnthropicState, ev: http.SseEvent) -> Vec<age
                     let btype: str = cursor_str(b, "type")
                     if btype == "text" {
                         st.block_ids.push("")
+                        st.block_types.push("text")
                         let t: str = cursor_str(b, "text")
                         if t != "" { out.push(agent.LlmEvent.TextDelta { text: t }) }
+                    }
+                    if btype == "thinking" {
+                        st.block_ids.push("")
+                        st.block_types.push("thinking")
+                        let t: str = cursor_str(b, "text")
+                        if t != "" { out.push(agent.LlmEvent.ReasoningDelta { text: t }) }
                     }
                     if btype == "tool_use" {
                         let id: str = cursor_str(b, "id")
                         st.block_ids.push(id.clone())
+                        st.block_types.push("tool_use")
                         out.push(agent.LlmEvent.ToolUseStart { id: id, name: cursor_str(b, "name") })
                     }
                 }
@@ -60,9 +68,16 @@ pub fn translate_anthropic(mut st: AnthropicState, ev: http.SseEvent) -> Vec<age
             match opt_field(c, "delta") {
                 .Some(d) => {
                     let dtype: str = cursor_str(d, "type")
+                    let is_thinking: bool = idx < st.block_types.len() && st.block_types[idx] == "thinking"
                     if dtype == "text_delta" {
                         let txt: str = cursor_str(d, "text")
-                        if txt != "" { out.push(agent.LlmEvent.TextDelta { text: txt }) }
+                        if txt != "" {
+                            if is_thinking {
+                                out.push(agent.LlmEvent.ReasoningDelta { text: txt })
+                            } else {
+                                out.push(agent.LlmEvent.TextDelta { text: txt })
+                            }
+                        }
                     }
                     if dtype == "input_json_delta" {
                         let part: str = cursor_str(d, "partial_json")
@@ -209,6 +224,7 @@ pub layer Anthropic(config: AnthropicConfig): agent.Provider
         let parser: http.SseParser = http.SseParser.new()
         let st: AnthropicState = AnthropicState { block_ids: [] }
         let text_parts: Vec<str> = []
+        let reasoning_parts: Vec<str> = []
         let starts: Vec<agent.CallStart> = []
         let pairs: Vec<agent.PartialPair> = []
         let stop_reason: str = ""
@@ -224,6 +240,7 @@ pub layer Anthropic(config: AnthropicConfig): agent.Provider
                     for e in evs {
                         match e {
                             agent.LlmEvent.TextDelta { text } => text_parts.push(text.clone())
+                            agent.LlmEvent.ReasoningDelta { text } => reasoning_parts.push(text.clone())
                             agent.LlmEvent.ToolUseStart { id, name } => starts.push(agent.CallStart { id: id.clone(), name: name.clone() })
                             agent.LlmEvent.ToolInputJson { id, partial } => pairs.push(agent.PartialPair { id: id.clone(), text: partial.clone() })
                             agent.LlmEvent.MessageDelta { stop_reason: sr } => stop_reason = sr.clone()
@@ -237,6 +254,6 @@ pub layer Anthropic(config: AnthropicConfig): agent.Provider
             }
         }
         if !cont { http.HttpStream.abort(mut s) }
-        agent.TurnResult { text: std.text.join(text_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
+        agent.TurnResult { text: std.text.join(text_parts, ""), reasoning: std.text.join(reasoning_parts, ""), calls: agent.group_calls(starts, pairs), stop_reason: stop_reason, input_tokens: in_tok, output_tokens: out_tok }
     }
 }
