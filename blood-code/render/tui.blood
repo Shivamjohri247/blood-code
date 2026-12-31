@@ -169,6 +169,10 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
 fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>) -> tui.Action {
     if ev is .Key { code, mods, kind, .. } {
         if kind == terminal.KEY_RELEASE { return .None }
+        // Check 'q' quit BEFORE handle_key: quit when empty, type when non-empty.
+        if s.input_state.is_empty() && tui.matches_chord(tui.chord('q', 0), ev) {
+            return tui.Action.Quit
+        }
         let ke = tui.KeyEvent { code, mods, kind }
         let action = s.input_state.handle_key(ke)
         match action {
@@ -189,15 +193,16 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
                 return .Redraw
             }
             tui.InputAction.None => {
-                if tui.matches_chord(tui.chord('q', 0), ev) && s.input_state.is_empty() {
-                    return tui.Action.Quit
-                }
                 if tui.matches_chord(tui.chord(terminal.KEY_ESCAPE, 0), ev) {
                     if s.is_agent_running {
                         return tui.Action.None
                     } else {
                         return tui.Action.Quit
                     }
+                }
+                // Ctrl-D (ASCII 4): decoded as 'd' with MOD_CTRL, not handled by handle_key.
+                if (mods & terminal.MOD_CTRL) != 0 && code == 'd' {
+                    return tui.Action.Quit
                 }
                 tui.Action.None
             }
