@@ -44,6 +44,12 @@ jobs:
       - name: Lint
         run: blood lint
 
+      - name: Check comments in .blood files
+        run: make check-comments
+
+      - name: Scan for secrets
+        run: .github/scripts/secrets-scan.sh
+
       - name: Test
         run: blood test
 
