@@ -90,3 +90,11 @@ test "permission: gate_tool reaches execute_tool dispatch" {
     let denied: bool = try { gate_tool("bash", "{\"command\":\"rm -rf /\"}", cfg)? } catch { _ => false }
     assert denied == false
 }
+
+test "permission: execute_tool blocks a denied bash command end-to-end" {
+    provide { ScriptedProvider([StubTurn { text: "unused", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory, std.sys.Env.Test } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let blocked: bool = try { let (txt, back): (str, McpPool) = execute_tool("bash", "{\"command\":\"rm -rf /\"}", move pool)?; drop_mcp_pool(back); false } catch { ToolError { .. } => true }
+        assert blocked == true
+    }
+}
