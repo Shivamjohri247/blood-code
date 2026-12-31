@@ -5,7 +5,7 @@ test "run_agent: text-only turn ends immediately" {
 		let empty_handles: Vec<McpToolHandle> = []
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-1-${id}"
-		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "go" }], tools: tool_specs(empty_handles.clone()), session_id: id, session_dir: dir.clone(), cwd: "." }
+		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "go" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: "." }
 		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 		assert outcome.turns == 1u64
 		assert outcome.stop_reason == "end_turn"
@@ -21,7 +21,7 @@ test "run_agent: a tool call executes and its result is fed back" {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-2-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
-		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles.clone()), session_id: id, session_dir: dir.clone(), cwd: "." }
+		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: "." }
 		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 		assert outcome.turns == 2u64
 		assert outcome.history.len() == 4u64
@@ -37,7 +37,7 @@ test "run_agent: stops at max_turns" {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-3-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
-		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "loop" }], tools: tool_specs(empty_handles.clone()), session_id: id, session_dir: dir.clone(), cwd: "." }
+		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "loop" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: "." }
 		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 2u64 }, |_| true, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 		assert outcome.turns == 2u64
 		assert outcome.stop_reason == "max_turns"
@@ -52,7 +52,7 @@ test "run_agent: assistant text and tool_result content are appended to session 
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-append-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
-		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles.clone()), session_id: id, session_dir: dir.clone(), cwd: "." }
+		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: "." }
 		let _outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 		let path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
 		let lines: Vec<agent.SessionLine> = agent.read_session(path)

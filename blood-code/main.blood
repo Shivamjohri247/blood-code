@@ -59,7 +59,8 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
     }
 
     let mcp_cfg: agent.McpConfig = agent.load_mcp_config()
-    let mcp_handles: Vec<agent.McpToolHandle> = try { agent.connect_all(mcp_cfg)? } catch { _ => { std.sys.Stdio.eprintln("mcp connect failed"); [] } }
+    let mcp_pool: agent.McpPool = agent.connect_all_pool(mcp_cfg)
+    let mcp_handles: Vec<agent.McpToolHandle> = mcp_pool.handles.clone()
 
     let prompt: str = cli.prompt
     if prompt == "" && cli.no_tui {
@@ -102,11 +103,10 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     base_url: resolved.base_url.clone(),
                 }
                 provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
-                    let _o: agent.LoopOutcome = try { agent.run_agent(req, cfg, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true }, mcp_handles)? } catch {
+                    let _o: agent.LoopOutcome = try { agent.run_agent_pool(req, cfg, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true }, move mcp_pool)? } catch {
                         agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
                         agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
                         agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
-                        std.sys.IoError => { std.sys.Stdio.eprintln("session write failed"); return 1u8 }
                     }
                     0u8
                 }
@@ -119,17 +119,17 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     referer: resolved.referer.clone(),
                 }
                 provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
-                    let _o: agent.LoopOutcome = try { agent.run_agent(req, cfg, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true }, mcp_handles)? } catch {
+                    let _o: agent.LoopOutcome = try { agent.run_agent_pool(req, cfg, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true }, move mcp_pool)? } catch {
                         agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
                         agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
                         agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
-                        std.sys.IoError => { std.sys.Stdio.eprintln("session write failed"); return 1u8 }
                     }
                     0u8
                 }
             }
         }
     } else {
+        agent.drop_mcp_pool(move mcp_pool)
         match resolved.kind {
             agent.ProviderKind.Anthropic => {
                 let acfg: agent.AnthropicConfig = agent.AnthropicConfig {

@@ -55,7 +55,13 @@ priv struct InitParams {
     pub clientInfo: InitClientInfo
 }
 
-pub fn connect_all(config: McpConfig) -> Vec<McpToolHandle> needs { std.sys.Process } fails { mcp.Error, jsonrpc.Error, std.sys.IoError } {
+pub fn drop_mcp_pool(move pool: McpPool) needs { std.sys.Process } {
+    for conn in move pool.connections {
+        conn.child.abort()
+    }
+}
+
+pub fn connect_all(config: McpConfig) -> Vec<McpToolHandle> needs { std.sys.Process } {
     let handles: Vec<McpToolHandle> = []
     let pool: McpPool = McpPool { handles: [], connections: [] }
     let keys: [str] = config.servers.keys_view()
@@ -95,7 +101,7 @@ pub fn connect_all(config: McpConfig) -> Vec<McpToolHandle> needs { std.sys.Proc
     handles
 }
 
-pub fn connect_all_pool(config: McpConfig) -> McpPool needs { std.sys.Process } fails { mcp.Error, jsonrpc.Error, std.sys.IoError } {
+pub fn connect_all_pool(config: McpConfig) -> McpPool needs { std.sys.Process } {
     let pool: McpPool = McpPool { handles: [], connections: [] }
     let keys: [str] = config.servers.keys_view()
     let i: u64 = 0u64
@@ -113,8 +119,8 @@ pub fn connect_all_pool(config: McpConfig) -> McpPool needs { std.sys.Process } 
             cmd.env = .Some(env_vec)
         }
         let opts: std.sys.SpawnOptions = std.sys.SpawnOptions.piped()
-        let child: std.sys.IoChild = try { std.sys.spawn_io(cmd, opts)? } catch { e => { return pool } }
-        let conn: McpConnection = try { connect_server(child, name.clone())? } catch { e => { return pool } }
+        let child: std.sys.IoChild = try { std.sys.spawn_io(cmd, opts)? } catch { _ => { return pool } }
+        let conn: McpConnection = try { connect_server(child, name.clone())? } catch { _ => { return pool } }
         for t in conn.tools.clone() {
             pool.handles.push(McpToolHandle {
                 server: name.clone()
@@ -162,7 +168,7 @@ priv fn connect_server(move child: std.sys.IoChild, move server_name: str) -> Mc
     let result: ToolListResult = try { list_resp.decode_result<ToolListResult>()? } catch { e => { child.abort(); fail e } }
     let tools: Vec<mcp.Tool> = []
     for tj in result.tools {
-        let schema: mcp.Schema = try { mcp.Schema.parse(tj.input_schema)? } catch { e => { child.abort(); fail e } }
+        let schema: mcp.Schema = try { mcp.Schema.from_value(tj.input_schema)? } catch { e => { child.abort(); fail e } }
         tools.push(mcp.Tool.new(tj.name.clone(), tj.description.clone() ?? "", schema))
     }
 
@@ -226,7 +232,7 @@ priv struct ToolJson {
     pub name: str
     @std.Json(omit_empty: true)
     pub description: Option<str> = .None
-    pub input_schema: str
+    pub input_schema: std.json.Value
 }
 
 pub fn mcp_tool_specs(handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
@@ -245,24 +251,21 @@ pub fn mcp_tool_specs(handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
 pub fn mcp_call(move pool: McpPool, name: str, input: str) -> (str, McpPool) needs { std.sys.Process } fails { ToolError } {
     let server_name: str = ""
     let tool_name: str = ""
-    let found: bool = false
-    for h in mut pool.handles {
+    let found: bool = for h in mut pool.handles {
         let full_name: str = "mcp__${h.server}__${h.tool_name}"
         if full_name == name {
             server_name = h.server.clone()
             tool_name = h.tool_name.clone()
-            found = true
-            break ()
+            break true
         }
-    }
+    } else { false }
     if !found { drop_pool(move pool); fail ToolError { detail: "MCP tool not found: $name" } }
     let conn_idx: u64 = 0u64
     let ci: u64 = 0u64
-    let found_conn: bool = false
-    for c in mut pool.connections {
-        if c.server == server_name { ci = conn_idx; found_conn = true; break () }
+    let found_conn: bool = for c in mut pool.connections {
+        if c.server == server_name { ci = conn_idx; break true }
         conn_idx = conn_idx + 1u64
-    }
+    } else { false }
     if !found_conn { drop_pool(move pool); fail ToolError { detail: "MCP server not connected: $server_name" } }
     let conn: McpConnection = try { pool.connections.swap_remove(ci)? } catch { _ => { drop_pool(move pool); fail ToolError { detail: "MCP server not connected: $server_name" } } }
     let (result, conn2) = try { call_on_conn(conn, tool_name, input)? } catch {

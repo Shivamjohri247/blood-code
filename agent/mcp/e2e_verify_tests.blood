@@ -1,0 +1,22 @@
+namespace agent
+
+test "e2e: connect_all_pool + mcp_call echoes through a real stdio server" {
+    provide { std.sys.SystemProcess } {
+        let servers: std.Map<str, McpServerConfig> = std.Map.new()
+        let spec: McpServerConfig = McpServerConfig {
+            command: "python3"
+            args: ["/tmp/mcpfix/mcp_server.py"]
+            env: std.Map.new()
+            cwd: "/tmp/mcpfix"
+        }
+        servers.insert("test-echo", spec)
+        let cfg: McpConfig = McpConfig { servers: servers }
+        let pool: McpPool = connect_all_pool(cfg)
+        assert pool.handles.len() == 1u64
+        assert pool.connections.len() == 1u64
+        let (result, pool2): (str, McpPool) = try { mcp_call(pool, "mcp__test-echo__echo", "{\"message\":\"repro-check\"}")? } catch { ToolError { detail } => fail ToolError { detail } }
+        assert result == "Echo: repro-check"
+        assert pool2.connections.len() == 1u64
+        drop_mcp_pool(pool2)
+    }
+}

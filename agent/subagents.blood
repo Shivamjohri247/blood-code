@@ -16,7 +16,6 @@ priv fn run_subagent_job(prompt: str, model: str, system: str, on_event: |LlmEve
         ProviderError.NoKey { provider } => fail ProviderError.NoKey { provider: provider }
         ProviderError.Transport { detail } => fail ProviderError.Transport { detail: detail }
         ProviderError.BadStatus { status, body } => fail ProviderError.BadStatus { status: status, body: body }
-        std.sys.IoError { .. } => fail ProviderError.Transport { detail: "subagent io error" }
     }
     let summary: str = ""
     for m in outcome.history {

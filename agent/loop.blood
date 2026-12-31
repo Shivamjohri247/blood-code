@@ -5,7 +5,7 @@ pub struct LoopConfig { pub max_turns: u64 = 8u64 }
 
 pub struct LoopOutcome { pub history: Vec<Msg>, pub turns: u64, pub stop_reason: str }
 
-pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, move pool: McpPool) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError, std.sys.IoError } {
+pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, move pool: McpPool) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let model: str = req.model
     let system: str = req.system
     let tools: Vec<ToolSpec> = tool_specs(pool.handles)
@@ -13,7 +13,6 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
     let turns: u64 = 0u64
     let stop_reason: str = ""
     let current_pool: McpPool = pool
-    let done: bool = false
     loop {
         turns = turns + 1u64
         let compressed: Vec<Msg> = try { maybe_compress(move history)? } catch {
@@ -34,7 +33,6 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
         if req.session_dir != "" { try { append_msg_with(req.session_dir, move agent.AppendMsg { id: req.session_id.clone(), role: "assistant", content: result.text, model: req.model.clone(), cwd: req.cwd.clone() })? } catch { _ => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "session write error" } } } }
         if result.calls.len() == 0u64 {
             stop_reason = result.stop_reason
-            done = true
             break ()
         }
         let call_count: u64 = result.calls.len()
@@ -53,7 +51,6 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
         }
         if turns >= config.max_turns {
             stop_reason = "max_turns"
-            done = true
             break ()
         }
     }
@@ -61,7 +58,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
     LoopOutcome { history: history, turns: turns, stop_reason: stop_reason }
 }
 
-pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, move handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError, std.sys.IoError } {
+pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, move handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let pool: McpPool = McpPool { handles: handles, connections: [] }
     run_agent_pool(req, config, on_event, move pool)?
 }
