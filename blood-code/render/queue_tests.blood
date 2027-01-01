@@ -1,7 +1,7 @@
 namespace blood_code
 
 test "tui queues message when agent running" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         input_state.set_text("queued message")
         let state: TuiState = TuiState {
@@ -35,6 +35,9 @@ test "tui queues message when agent running" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -52,7 +55,7 @@ test "tui queues message when agent running" {
 }
 
 test "tui drains queue after agent finishes" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -85,6 +88,9 @@ test "tui drains queue after agent finishes" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -103,7 +109,7 @@ test "tui drains queue after agent finishes" {
 }
 
 test "tui clears queue on agent error" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -136,6 +142,9 @@ test "tui clears queue on agent error" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
