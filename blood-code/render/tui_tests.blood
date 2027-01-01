@@ -1389,12 +1389,12 @@ test "slash_autocomplete_enter_runs_highlighted" {
         let ev_l = terminal.Event.Key { code: 'l', mods: 0u8, kind: terminal.KEY_PRESS, key: 'l', us_key: .Some('l') }
         on_key_tui(mut state, ev_l, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.overlay_menu_query == "cl"
-        filter_overlay_menu(mut state)
         assert state.tui_filtered.len() > 0u64
 
         let ev_enter = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: '\n', us_key: .Some('\n') }
         on_key_tui(mut state, ev_enter, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.overlay_menu_visible == false
+        assert state.input_state.text() == ""
 
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
@@ -1530,15 +1530,31 @@ test "prompt_history_up_recalls_down_advances" {
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
         let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
-        handle_regular_input(mut state, "hello world", agent_cmd_ch)
-        assert state.prompt_history.len() == 1u64
+        handle_regular_input(mut state, "first", agent_cmd_ch)
+        state.is_agent_running = false
+        handle_regular_input(mut state, "second", agent_cmd_ch)
+        assert state.prompt_history.len() == 2u64
         assert state.history_idx == -1i64
         let ev_up = terminal.Event.Key { code: terminal.KEY_UP, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_UP, us_key: .None }
-        let _action = on_key_tui(mut state, ev_up, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
-        assert state.input_state.text() == "hello world"
+        let _u1 = on_key_tui(mut state, ev_up, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.input_state.text() == "second"
+        assert state.history_idx == 1i64
+        state.input_state.clear()
+        let _u2 = on_key_tui(mut state, ev_up, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.input_state.text() == "first"
+        assert state.history_idx == 0i64
+        state.input_state.clear()
+        let _u3 = on_key_tui(mut state, ev_up, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.input_state.text() == "first"
         assert state.history_idx == 0i64
         let ev_down = terminal.Event.Key { code: terminal.KEY_DOWN, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_DOWN, us_key: .None }
-        let _action2 = on_key_tui(mut state, ev_down, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        let _d1 = on_key_tui(mut state, ev_down, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.input_state.text() == "second"
+        assert state.history_idx == 1i64
+        let _d2 = on_key_tui(mut state, ev_down, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.input_state.text() == ""
+        assert state.history_idx == -1i64
+        let _d3 = on_key_tui(mut state, ev_down, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.input_state.text() == ""
         assert state.history_idx == -1i64
         terminal.WakeChannel.close(wake)
