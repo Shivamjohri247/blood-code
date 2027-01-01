@@ -1,0 +1,27 @@
+namespace blood_code
+
+@derive(std.Json)
+pub struct ThemeConfig {
+    pub base: str
+}
+
+pub fn load_theme_config() -> ThemeConfig needs { std.sys.Fs, std.sys.Env } {
+    let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
+    let path: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "theme.json")
+    let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
+    if !exists { return ThemeConfig { base: "dark" } }
+    let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "{}" }
+    let cfg: ThemeConfig = try { std.json.decode<ThemeConfig>(text)? } catch { _ => ThemeConfig { base: "dark" } }
+    cfg
+}
+
+pub fn save_theme_config(config: ThemeConfig) needs { std.sys.Fs, std.sys.Env } {
+    let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
+    let path: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "theme.json")
+    let json: str = std.json.encode(config)
+    try { std.sys.write_text(path, json)? } catch { _ => () }
+}
+
+pub fn theme_from_name(name: str) -> ui.tokens.Theme {
+    match name { "light" => ui.tokens.Theme.Light, _ => ui.tokens.Theme.Dark }
+}

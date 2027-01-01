@@ -1,0 +1,19 @@
+namespace blood_code
+
+test "theme_load_failure_falls_back_to_dark" {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp/theme_test_missing")
+        let cfg: ThemeConfig = load_theme_config()
+        assert cfg.base == "dark"
+    }
+}
+
+test "theme_save_then_load_roundtrips" {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/tmp/theme_test_rt")
+        try { std.sys.Fs.make_dir_all(std.path.join_in(std.path.host_flavor(), "/tmp/theme_test_rt", ".blood-code"))? } catch { _ => () }
+        save_theme_config(ThemeConfig { base: "light" })
+        let cfg: ThemeConfig = load_theme_config()
+        assert cfg.base == "light"
+    }
+}
