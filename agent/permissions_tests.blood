@@ -86,7 +86,7 @@ test "permission: gate_tool reaches execute_tool dispatch" {
 test "permission: execute_tool blocks a denied bash command end-to-end" {
     provide { ScriptedProvider([StubTurn { text: "unused", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory, std.sys.Env.Test } {
         let pool: McpPool = McpPool { handles: [], connections: [] }
-        let blocked: bool = try { let (txt, back): (str, McpPool) = execute_tool("bash", "{\"command\":\"rm -rf /\"}", move pool, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.NoComment })?; drop_mcp_pool(back); false } catch { ToolError { .. } => true }
+        let blocked: bool = try { let (txt, back): (str, McpPool) = execute_tool("bash", "{\"command\":\"rm -rf /\"}", move pool, agent.PermissionMode.Auto, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.NoComment })?; drop_mcp_pool(back); false } catch { ToolError { .. } => true }
         assert blocked == true
     }
 }
@@ -212,6 +212,22 @@ test "permission: PermissionMode Manual asks on everything" {
     assert decide_tool("bash", "{\"command\":\"echo hi\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
     assert decide_tool("glob", "{\"pattern\":\"*.rs\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
     assert decide_tool("grep", "{\"pattern\":\"foo\"}", cfg, PermissionMode.Manual) == agent.Decision.Ask
+}
+
+test "permission: Auto mode allows echo hi via execute_tool" {
+    provide { ScriptedProvider([StubTurn { text: "unused", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory, std.sys.Env.Test } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let ok: bool = try { let (txt, back): (str, McpPool) = execute_tool("bash", "{\"command\":\"echo hi\"}", move pool, agent.PermissionMode.Auto, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.NoComment })?; drop_mcp_pool(back); true } catch { ToolError { .. } => false }
+        assert ok == true
+    }
+}
+
+test "permission: Manual mode asks on echo hi via execute_tool" {
+    provide { ScriptedProvider([StubTurn { text: "unused", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory, std.sys.Env.Test } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let blocked: bool = try { let (txt, back): (str, McpPool) = execute_tool("bash", "{\"command\":\"echo hi\"}", move pool, agent.PermissionMode.Manual, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.NoComment })?; drop_mcp_pool(back); false } catch { ToolError { .. } => true }
+        assert blocked == true
+    }
 }
 
 test "permission: Plan mode read-only tools allowed write edit bash denied" {

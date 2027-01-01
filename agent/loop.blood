@@ -47,7 +47,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
             if call_idx >= call_count { break () }
             let call: ToolCall = result.calls[call_idx].clone()
             let is_error: bool = false
-            let _mode: PermissionMode = match req.permission_mode {
+            let mode: PermissionMode = match req.permission_mode {
                 "auto" => PermissionMode.Auto,
                 "acceptedits" => PermissionMode.AcceptEdits,
                 "plan" => PermissionMode.Plan,
@@ -55,7 +55,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
                 _ => PermissionMode.Auto,
             }
             if !hook_handler(HookEvent.PreToolUse { tool_name: call.name.clone(), tool_input: call.input.clone() }) { drop_pool(move current_pool); fail ProviderError.Transport { detail: "hook rejected tool: ${call.name}" } }
-            let (content, new_pool): (str, McpPool) = try { execute_tool(call.name, call.input, move current_pool, on_ask)? } catch {
+            let (content, new_pool): (str, McpPool) = try { execute_tool(call.name, call.input, move current_pool, mode, on_ask)? } catch {
                 ToolError { detail } => { is_error = true; (detail, McpPool { handles: [], connections: [] }) }
             }
             current_pool = new_pool
