@@ -1,52 +1,54 @@
 namespace blood_code
 
 test "tui draw renders the input line" {
-    let input_state = tui.TextInputState.single_line()
-    input_state.set_text("hello")
-    let state: TuiState = TuiState {
-        input_state
-        messages: []
-        is_agent_running: false
-        model_name: "test-model"
-        input_height: 3u16
-        reasoning_visible: false
-        reasoning_buf: ""
-        permission_pending: false
-        permission_tool_name: ""
-        permission_tool_input: ""
-        permission_menu_visible: false
-        permission_menu_selection: 0u64
-        queued_messages: []
-        streaming_delta_count: 0u64
-        scroll_offset: 0i64
-        follow_tail: true
-        permission_mode: agent.PermissionMode.Auto
-        input_tokens: 0u64
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        input_state.set_text("hello")
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
             output_tokens: 0u64
             reasoning_tokens: 0u64
             cost_estimate: 0.0f64
-        feedback: ""
-        session_mode: ""
-        session_git_branch: ""
-        session_worktree: ""
-        session_name: ""
-        session_id: ""
-        session_dir: ""
-        cwd: ""
-        subagents: []
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
             overlay_menu_visible: false
             overlay_menu_items: []
             overlay_menu_query: ""
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
-    theme_base: "dark"
-    theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
-    color_depth: std.sys.ColorDepth.Truecolor
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let app: tui.TestApp<TestMsg> = tui.TestApp.new<TestMsg>(40, 12)
+        app.draw { mut v => draw_tui(state, mut v) }
+        assert app.contains("blood-code") || app.contains("test-model")
     }
-    let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
-    app.draw { mut v => draw_tui(state, mut v) }
-    assert app.contains("blood-code") || app.contains("test-model")
 }
 
 test "on_key_tui quits on q when input empty" {
@@ -97,12 +99,14 @@ test "on_key_tui quits on q when input empty" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: 'q', mods: 0u8, kind: terminal.KEY_PRESS, key: 'q', us_key: .Some('q') }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Quit
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -155,13 +159,15 @@ test "on_key_tui types q when input non-empty" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: 'q', mods: 0u8, kind: terminal.KEY_PRESS, key: 'q', us_key: .Some('q') }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.input_state.text() == "helloq"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -214,13 +220,15 @@ test "on_key_tui clears input after slash command" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.input_state.text() == ""
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -273,14 +281,16 @@ test "on_key_tui clears input after model slash command" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.input_state.text() == ""
         assert state.model_name == "gpt-4"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -332,12 +342,14 @@ test "on_key_tui quits on Ctrl-D" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: 'd', mods: terminal.MOD_CTRL, kind: terminal.KEY_PRESS, key: 'd', us_key: .Some('d') }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Quit
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -401,6 +413,7 @@ test "tui update accumulates text deltas and flushes on message delta" {
         assert state.is_agent_running == false
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+
     }
 }
 
@@ -464,8 +477,10 @@ test "tui update accumulates reasoning deltas separately" {
             }
             _ => {}
         }
-        terminal.WakeChannel.close(wake)
+                let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
+terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -527,8 +542,10 @@ test "tui block-update streaming batches redraws" {
         let r4 = update_tui(mut state, TuiMsg.LlmEvent { event: agent.LlmEvent.TextDelta { text: "e" } }, _waker, agent_cmd_ch)
         if r4 == tui.Action.Redraw { redraws = redraws + 1u64 }
         assert redraws == 1u64
-        terminal.WakeChannel.close(wake)
+                let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
+terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -580,18 +597,20 @@ test "tui scrollback detaches follow_tail on up" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         state.messages.push(Message { role: .User, content: "msg1", is_streaming: false })
         state.messages.push(Message { role: .Assistant, content: "msg2", is_streaming: false })
         assert state.follow_tail == true
         assert state.scroll_offset == 0i64
         let ev = terminal.Event.Key { code: terminal.KEY_UP, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_UP, us_key: .None }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.follow_tail == false
         assert state.scroll_offset == -1i64
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -643,16 +662,18 @@ test "tui reasoning_visible toggle on Ctrl+T" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: 't', mods: terminal.MOD_CTRL, kind: terminal.KEY_PRESS, key: 't', us_key: .Some('t') }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.reasoning_visible == true
-        let action2 = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action2 = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action2 == tui.Action.Redraw
         assert state.reasoning_visible == false
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -716,6 +737,7 @@ test "tui update resets reasoning_buf across turns" {
         assert state.messages.len() == 3u64
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+
     }
 }
 
@@ -767,22 +789,24 @@ test "on_key_tui cycles permission mode on shift tab" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev_shift_tab = terminal.Event.Key { code: terminal.KEY_TAB, mods: terminal.MOD_SHIFT, kind: terminal.KEY_PRESS, key: terminal.KEY_TAB, us_key: .None }
-        let action = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.permission_mode == agent.PermissionMode.AcceptEdits
-        let action2 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch)
+        let action2 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action2 == tui.Action.Redraw
         assert state.permission_mode == agent.PermissionMode.Plan
-        let action3 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch)
+        let action3 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action3 == tui.Action.Redraw
         assert state.permission_mode == agent.PermissionMode.Manual
-        let action4 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch)
+        let action4 = on_key_tui(mut state, ev_shift_tab, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action4 == tui.Action.Redraw
         assert state.permission_mode == agent.PermissionMode.Auto
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -835,8 +859,9 @@ test "model slash command sends SetModel to agent task" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.input_state.text() == ""
         assert state.model_name == "gpt-4o"
@@ -851,6 +876,7 @@ test "model slash command sends SetModel to agent task" {
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -903,8 +929,9 @@ test "task slash command spawns subagent and sends SpawnSubagent to agent task" 
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.input_state.text() == ""
         let cmd_res: std.Result<AgentCmd, std.sync.TryRecvError> = std.sync.Channel.try_recv(agent_cmd_ch)
@@ -918,6 +945,7 @@ test "task slash command spawns subagent and sends SpawnSubagent to agent task" 
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -981,6 +1009,7 @@ test "tui update shows subagent completed on SubagentCompleted message" {
         assert state.feedback == "Subagent completed"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+
     }
 }
 
@@ -1031,14 +1060,14 @@ test "theme_slash_updates_state_and_hot_swaps" {
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
-        let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
+        let app: tui.TestApp<TestMsg> = tui.TestApp.new<TestMsg>(40, 12)
         let dark_output: str = ""
         app.draw { mut v => draw_tui(state, mut v) }
         dark_output = app.ansi_str()
 
         update_tui(mut state, TuiMsg.Theme { name: "light" }, _waker, agent_cmd_ch)
 
-        let app2: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
+        let app2: tui.TestApp<TestMsg> = tui.TestApp.new<TestMsg>(40, 12)
         let light_output: str = ""
         app2.draw { mut v => draw_tui(state, mut v) }
         light_output = app2.ansi_str()
@@ -1047,6 +1076,80 @@ test "theme_slash_updates_state_and_hot_swaps" {
         assert state.theme_base == "light"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+    }
+}
+
+test "model_picker_arrow_nav_selects_model" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        input_state.set_text("/model")
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "claude-opus-4-8"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            overlay_menu_visible: true
+            overlay_menu_mode: OverlayMenuMode.Model
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_items: agent.available_models(agent.ProviderKind.Anthropic).map(|m| tui.CommandSpec { id: 0u32, title: m.clone(), hint: "", shortcut: "", group: "model" })
+            tui_filtered: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
+        filter_overlay_menu(mut state)
+        assert state.tui_filtered.len() > 0u64
+        let ev_down = terminal.Event.Key { code: terminal.KEY_DOWN, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_DOWN, us_key: .None }
+        let _action = on_key_tui(mut state, ev_down, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.overlay_menu_selection == 1u64
+        assert state.tui_filtered.len() > 0u64
+        assert state.overlay_menu_mode is OverlayMenuMode.Model
+        assert state.tui_filtered.len() > state.overlay_menu_selection
+        let ev_enter = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: '\n', us_key: .Some('\n') }
+        let _action2 = on_key_tui(mut state, ev_enter, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.overlay_menu_visible == false
+        assert state.model_name == state.overlay_menu_items[state.tui_filtered[state.overlay_menu_selection]].title
+        let choice = try { std.sync.Channel.recv(agent_cmd_ch)? } catch { _ => { AgentCmd.Stop } }
+        match choice {
+            AgentCmd.SetModel { model } => { assert model == state.model_name }
+            _ => { assert false }
+        }
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -1096,7 +1199,7 @@ test "overlay_menu_filter_shows_highlight" {
         }
         filter_overlay_menu(mut state)
         assert state.tui_filtered.len() > 0u64
-        let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(60, 20)
+        let app: tui.TestApp<TestMsg> = tui.TestApp.new<TestMsg>(60, 20)
         app.draw { mut v => draw_tui(state, mut v) }
         let screen: str = tui.TestApp.text(app)
         assert std.text.contains(screen, "clear")
@@ -1151,30 +1254,32 @@ test "slash_autocomplete_enter_runs_highlighted" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
 
         let ev_slash = terminal.Event.Key { code: '/', mods: 0u8, kind: terminal.KEY_PRESS, key: '/', us_key: .Some('/') }
-        on_key_tui(mut state, ev_slash, agent_cmd_ch, tui_inbox_ch)
+        on_key_tui(mut state, ev_slash, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.overlay_menu_visible == true
         assert state.overlay_menu_mode is OverlayMenuMode.Slash
         assert state.overlay_menu_query == ""
 
         let ev_c = terminal.Event.Key { code: 'c', mods: 0u8, kind: terminal.KEY_PRESS, key: 'c', us_key: .Some('c') }
-        on_key_tui(mut state, ev_c, agent_cmd_ch, tui_inbox_ch)
+        on_key_tui(mut state, ev_c, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.overlay_menu_query == "c"
 
         let ev_l = terminal.Event.Key { code: 'l', mods: 0u8, kind: terminal.KEY_PRESS, key: 'l', us_key: .Some('l') }
-        on_key_tui(mut state, ev_l, agent_cmd_ch, tui_inbox_ch)
+        on_key_tui(mut state, ev_l, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.overlay_menu_query == "cl"
         filter_overlay_menu(mut state)
         assert state.tui_filtered.len() > 0u64
 
         let ev_enter = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: '\n', us_key: .Some('\n') }
-        on_key_tui(mut state, ev_enter, agent_cmd_ch, tui_inbox_ch)
+        on_key_tui(mut state, ev_enter, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.overlay_menu_visible == false
 
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 

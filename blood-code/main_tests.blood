@@ -396,6 +396,12 @@ test "mutation proof: resume meta wiring required for tui state" {
             session_dir: session_dir
             cwd: "/tmp/test_mut_proof"
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor

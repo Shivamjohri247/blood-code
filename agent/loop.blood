@@ -5,7 +5,7 @@ pub struct LoopConfig { pub max_turns: u64 = 8u64 }
 
 pub struct LoopOutcome { pub history: Vec<Msg>, pub turns: u64, pub stop_reason: str }
 
-pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, move pool: McpPool) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, on_ask: |str, str| -> agent.PermissionMenuChoice, move pool: McpPool) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let model: str = req.model
     let system: str = req.system
     let tools: Vec<ToolSpec> = tool_specs(pool.handles)
@@ -47,7 +47,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
             if call_idx >= call_count { break () }
             let call: ToolCall = result.calls[call_idx].clone()
             let is_error: bool = false
-            let mode: PermissionMode = match req.permission_mode {
+            let _mode: PermissionMode = match req.permission_mode {
                 "auto" => PermissionMode.Auto,
                 "acceptedits" => PermissionMode.AcceptEdits,
                 "plan" => PermissionMode.Plan,
@@ -55,7 +55,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
                 _ => PermissionMode.Auto,
             }
             if !hook_handler(HookEvent.PreToolUse { tool_name: call.name.clone(), tool_input: call.input.clone() }) { drop_pool(move current_pool); fail ProviderError.Transport { detail: "hook rejected tool: ${call.name}" } }
-            let (content, new_pool): (str, McpPool) = try { execute_tool(call.name, call.input, move current_pool, mode)? } catch {
+            let (content, new_pool): (str, McpPool) = try { execute_tool(call.name, call.input, move current_pool, on_ask)? } catch {
                 ToolError { detail } => { is_error = true; (detail, McpPool { handles: [], connections: [] }) }
             }
             current_pool = new_pool
@@ -74,7 +74,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
     LoopOutcome { history: history, turns: turns, stop_reason: stop_reason }
 }
 
-pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, move handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, on_ask: |str, str| -> agent.PermissionMenuChoice, move handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let pool: McpPool = McpPool { handles: handles, connections: [] }
-    run_agent_pool(req, config, on_event, hook_handler, move pool)?
+    run_agent_pool(req, config, on_event, hook_handler, on_ask, move pool)?
 }

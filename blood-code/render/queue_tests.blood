@@ -35,6 +35,12 @@ test "tui queues message when agent running" {
         session_dir: ""
         cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -43,14 +49,16 @@ test "tui queues message when agent running" {
         let _waker = wake.waker()
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
         let ev = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_ENTER, us_key: .None }
-        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch)
+        let action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert action == tui.Action.Redraw
         assert state.queued_messages.len() == 1u64
         assert state.queued_messages[0] == "queued message"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
     }
 }
 
@@ -88,6 +96,12 @@ test "tui drains queue after agent finishes" {
         session_dir: ""
         cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -105,6 +119,7 @@ test "tui drains queue after agent finishes" {
         assert state.is_agent_running == true
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+
     }
 }
 
@@ -142,6 +157,12 @@ test "tui clears queue on agent error" {
         session_dir: ""
         cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -161,5 +182,6 @@ test "tui clears queue on agent error" {
         assert state.is_agent_running == false
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+
     }
 }

@@ -66,12 +66,21 @@ priv fn drop_pool(move pool: agent.McpPool) needs { std.sys.Process } {
     }
 }
 
-pub fn execute_tool(name: str, input: str, move mcp_pool: agent.McpPool, mode: agent.PermissionMode) -> (str, agent.McpPool) needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
+pub fn execute_tool(name: str, input: str, move mcp_pool: agent.McpPool, on_ask: |str, str| -> agent.PermissionMenuChoice) -> (str, agent.McpPool) needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
     let perm_cfg: PermissionConfig = PermissionConfig {}
+    let mode: agent.PermissionMode = agent.PermissionMode.Manual
     match gate_tool(name, input, perm_cfg, mode) {
         agent.Decision.Allow => {}
         agent.Decision.Deny => { drop_pool(move mcp_pool); fail ToolError { detail: "tool '$name' denied by permission config" } }
-        agent.Decision.Ask => { drop_pool(move mcp_pool); fail ToolError { detail: "tool '$name' requires confirmation (TUI confirm not yet implemented)" } }
+        agent.Decision.Ask => {
+            let choice = on_ask(name.clone(), input.clone())
+            match choice {
+                agent.PermissionMenuChoice.Yes => {}
+                agent.PermissionMenuChoice.YesDontAsk => {}
+                agent.PermissionMenuChoice.YesAutoAllow => {}
+                agent.PermissionMenuChoice.NoComment => { drop_pool(move mcp_pool); fail ToolError { detail: "denied by user" } }
+            }
+        }
     }
     if name.starts_with("mcp__") {
         return mcp_call(move mcp_pool, name, input)?

@@ -6,7 +6,7 @@ test "run_agent: text-only turn ends immediately" {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-1-${id}"
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "go" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, |_: HookEvent| -> bool { true }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, |_: HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 		assert outcome.turns == 1u64
 		assert outcome.stop_reason == "end_turn"
 		assert outcome.history.len() == 2u64
@@ -22,7 +22,7 @@ test "run_agent: a tool call executes and its result is fed back" {
 		let dir: str = "/tmp/test-sess-2-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, |_: HookEvent| -> bool { true }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, |_: HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 		assert outcome.turns == 2u64
 		assert outcome.history.len() == 4u64
 		match outcome.history[2] {
@@ -38,7 +38,7 @@ test "run_agent: stops at max_turns" {
 		let dir: str = "/tmp/test-sess-3-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "loop" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 2u64 }, |_| true, |_: HookEvent| -> bool { true }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 2u64 }, |_| true, |_: HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 		assert outcome.turns == 2u64
 		assert outcome.stop_reason == "max_turns"
 	}
@@ -53,7 +53,7 @@ test "run_agent: assistant text and tool_result content are appended to session 
 		let dir: str = "/tmp/test-sess-append-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let _outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, |_: HookEvent| -> bool { true }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let _outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, |_: HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 		let path: str = std.path.join_in(std.path.host_flavor(), dir, "session.jsonl")
 		let lines: Vec<agent.SessionLine> = agent.read_session(path)
 		let texts: Vec<str> = lines.map(|l| l.content.clone())
@@ -83,7 +83,7 @@ test "run_agent: PreToolUse hook returning false blocks tool execution" {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-hook-block-${id}"
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, block_pre_tool, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "blocked" } }
+		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, block_pre_tool, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "blocked" } }
 		assert outcome.stop_reason == "blocked"
 	}
 }
@@ -105,7 +105,7 @@ test "run_agent: UserPromptSubmit hook returning false blocks prompt processing"
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-hook-uprompt-${id}"
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, block_user_prompt, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "blocked" } }
+		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, block_user_prompt, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "blocked" } }
 		assert outcome.stop_reason == "blocked"
 	}
 }
@@ -123,7 +123,7 @@ test "run_agent: Stop hook fires at end" {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-hook-stop-${id}"
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "go" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let _: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, check_stop, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let _: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, check_stop, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 	}
 }
 
@@ -147,6 +147,6 @@ test "run_agent: PostToolUse hook fires with tool output" {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-hook-post-${id}"
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "run it" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let _: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, check_post_tool, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let _: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, check_post_tool, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
 	}
 }

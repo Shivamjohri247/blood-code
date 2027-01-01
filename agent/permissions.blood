@@ -21,6 +21,9 @@ pub enum Decision { Allow, Deny, Ask }
 @derive(std.Copy, std.Eq)
 pub enum PermissionMode { Auto, AcceptEdits, Plan, Manual }
 
+@derive(std.Copy, std.Eq)
+pub enum PermissionMenuChoice { Yes, YesDontAsk, YesAutoAllow, NoComment }
+
 pub fn load_permissions(path: str) -> PermissionConfig needs { std.sys.Fs } {
     let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
     if !exists { return PermissionConfig {} }

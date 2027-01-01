@@ -310,6 +310,12 @@ test "cost slash shows accumulated cost and tokens" {
             session_dir: ""
             cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -358,6 +364,12 @@ test "usage slash shows accumulated tokens" {
             session_dir: ""
             cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -406,6 +418,12 @@ test "model slash without args shows available models for current provider" {
             session_dir: ""
             cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -413,10 +431,9 @@ test "model slash without args shows available models for current provider" {
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "", effort: "" }, agent_cmd_ch)
         std.sync.Channel.release(agent_cmd_ch)
-        assert state.messages.len() == 1u64
-        match state.messages[0] {
-            Message { content, .. } => assert std.text.contains(content, "Available models") && std.text.contains(content, "claude-sonnet-5-6") && std.text.contains(content, "claude-opus-4-8")
-        }
+        assert state.overlay_menu_visible == true
+        assert state.overlay_menu_mode is OverlayMenuMode.Model
+        assert state.overlay_menu_items.len() == 3u64
     }
 }
 
@@ -454,6 +471,12 @@ test "model slash without args shows openai models for openai model" {
             session_dir: ""
             cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -461,10 +484,9 @@ test "model slash without args shows openai models for openai model" {
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "", effort: "" }, agent_cmd_ch)
         std.sync.Channel.release(agent_cmd_ch)
-        assert state.messages.len() == 1u64
-        match state.messages[0] {
-            Message { content, .. } => assert std.text.contains(content, "Available models") && std.text.contains(content, "gpt-4o") && std.text.contains(content, "gpt-4o-mini")
-        }
+        assert state.overlay_menu_visible == true
+        assert state.overlay_menu_mode is OverlayMenuMode.Model
+        assert state.overlay_menu_items.len() == 6u64
     }
 }
 
@@ -502,6 +524,12 @@ test "model slash with name changes model_name field" {
             session_dir: ""
             cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -551,6 +579,12 @@ test "model slash with effort includes effort in message" {
             session_dir: ""
             cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -600,6 +634,12 @@ test "slash theme dispatches Theme action" {
             session_dir: ""
             cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
