@@ -729,15 +729,58 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
                 }
                 s.follow_tail = true
                 s.scroll_offset = 0i64
+                s.overlay_menu_visible = false
                 return .Redraw
             }
             tui.InputAction.Cancel => {
                 return .Quit
             }
             tui.InputAction.Changed => {
+                let text = s.input_state.text()
+                if text.starts_with("/") {
+                    s.overlay_menu_visible = true
+                    s.overlay_menu_mode = OverlayMenuMode.Slash
+                    s.overlay_menu_items = slash_command_specs()
+                    let after_slash = text[1..]
+                    s.overlay_menu_query = after_slash.clone()
+                    filter_overlay_menu(mut s)
+                    s.overlay_menu_selection = 0u64
+                } else if s.overlay_menu_visible {
+                    s.overlay_menu_visible = false
+                }
                 return .Redraw
             }
             tui.InputAction.None => {
+                if s.overlay_menu_visible {
+                    if tui.matches_chord(tui.chord(terminal.KEY_ESCAPE, 0), ev) {
+                        s.overlay_menu_visible = false
+                        return .Redraw
+                    }
+                    if code == terminal.KEY_UP {
+                        if s.overlay_menu_selection > 0u64 {
+                            s.overlay_menu_selection = s.overlay_menu_selection - 1u64
+                        }
+                        return .Redraw
+                    }
+                    if code == terminal.KEY_DOWN {
+                        if s.overlay_menu_selection + 1u64 < s.tui_filtered.len() {
+                            s.overlay_menu_selection = s.overlay_menu_selection + 1u64
+                        }
+                        return .Redraw
+                    }
+                    if code == terminal.KEY_ENTER {
+                        if s.tui_filtered.len() > 0u64 {
+                            let fi = s.tui_filtered[s.overlay_menu_selection]
+                            let cmd_spec = s.overlay_menu_items[fi]
+                            let cmd_text = "/"
+                            std.text.push(mut cmd_text, cmd_spec.title)
+                            handle_slash_input(mut s, cmd_text, agent_cmd)
+                        }
+                        s.overlay_menu_visible = false
+                        return .Redraw
+                    }
+                    return .None
+                }
                 if tui.matches_chord(tui.chord(terminal.KEY_ESCAPE, 0), ev) {
                     if s.is_agent_running {
                         return tui.Action.None

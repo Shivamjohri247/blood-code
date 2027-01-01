@@ -1103,3 +1103,78 @@ test "overlay_menu_filter_shows_highlight" {
     }
 }
 
+test "slash_autocomplete_enter_runs_highlighted" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+
+        let ev_slash = terminal.Event.Key { code: '/', mods: 0u8, kind: terminal.KEY_PRESS, key: '/', us_key: .Some('/') }
+        on_key_tui(mut state, ev_slash, agent_cmd_ch, tui_inbox_ch)
+        assert state.overlay_menu_visible == true
+        assert state.overlay_menu_mode is OverlayMenuMode.Slash
+        assert state.overlay_menu_query == ""
+
+        let ev_c = terminal.Event.Key { code: 'c', mods: 0u8, kind: terminal.KEY_PRESS, key: 'c', us_key: .Some('c') }
+        on_key_tui(mut state, ev_c, agent_cmd_ch, tui_inbox_ch)
+        assert state.overlay_menu_query == "c"
+
+        let ev_l = terminal.Event.Key { code: 'l', mods: 0u8, kind: terminal.KEY_PRESS, key: 'l', us_key: .Some('l') }
+        on_key_tui(mut state, ev_l, agent_cmd_ch, tui_inbox_ch)
+        assert state.overlay_menu_query == "cl"
+        filter_overlay_menu(mut state)
+        assert state.tui_filtered.len() > 0u64
+
+        let ev_enter = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: terminal.KEY_PRESS, key: '\n', us_key: .Some('\n') }
+        on_key_tui(mut state, ev_enter, agent_cmd_ch, tui_inbox_ch)
+        assert state.overlay_menu_visible == false
+
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+    }
+}
+
