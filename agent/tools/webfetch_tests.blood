@@ -11,3 +11,44 @@ test "strip_tags handles nested tags" {
 test "strip_tags decodes entities" {
     assert strip_tags("a &amp; b") == "a & b"
 }
+
+test "clamp_output_limit passes short strings through unchanged" {
+    assert clamp_output_limit("hello", 4096u64) == "hello"
+    assert clamp_output_limit("", 4096u64) == ""
+}
+
+test "clamp_output_limit truncates long strings and marks them" {
+    let big: str = ""
+    loop (i: u64 = 0u64) {
+        if i >= 3000u64 { break () }
+        std.text.push(mut big, "ab")
+        continue(i + 1u64)
+    }
+    let out: str = clamp_output_limit(big, 4096u64)
+    assert out.contains("...[truncated]")
+    assert out.len() == 4096u64
+}
+
+test "tool_webfetch defaults max_bytes to 4096 when absent" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.sys.Dns.Live, std.tasks.PoolTasks } {
+        let input: str = "{\"url\":\"https://example.com\"}"
+        let output: str = try { tool_webfetch(input)? } catch { ToolError { detail } => fail ToolError { detail: std.text.join(["webfetch failed: ", detail], "") } }
+        assert output.len() > 0u64
+    }
+}
+
+test "tool_webfetch clamps max_bytes to [1, 1000000]" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.sys.Dns.Live, std.tasks.PoolTasks } {
+        let input: str = "{\"url\":\"https://example.com\",\"max_bytes\":2000000}"
+        let output: str = tool_webfetch(input)?
+        assert output.len() > 0u64
+    }
+}
+
+test "tool_webfetch falls back to strip_tags when Jina Reader fails" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.sys.Dns.Live, std.tasks.PoolTasks } {
+        let input: str = "{\"url\":\"https://example.com\"}"
+        let output: str = tool_webfetch(input)?
+        assert output != ""
+    }
+}

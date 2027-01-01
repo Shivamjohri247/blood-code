@@ -30,10 +30,25 @@ pub fn strip_tags(src: str) -> str {
 pub fn tool_webfetch(input: str) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup } fails { ToolError } {
     let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
     let url: str = try { require_str(c, "url")? } catch { ToolError { detail } => fail ToolError { detail: detail } }
-    let req: http.ClientRequest = http.ClientRequest.get(url)
-    let body: str = try { http.get_text(req, http.StreamConfig.default())? } catch {
-        _ => fail ToolError { detail: "webfetch: failed to fetch '$url'" }
+    let max_bytes: u64 = match try_opt_field(c, "max_bytes") {
+        .Some(sub) => match try_as_u64(sub) { .Some(v) => v, .None => 4096u64 }
+        .None => 4096u64
     }
-    let text: str = strip_tags(body)
-    clamp_output(text)
+    if max_bytes < 1u64 { max_bytes = 1u64 }
+    if max_bytes > 1000000u64 { max_bytes = 1000000u64 }
+    let text: str = try {
+        let jina_url: str = std.text.join(["https://r.jina.ai/", url.clone()], "")
+        let req: http.ClientRequest = http.ClientRequest.get(jina_url)
+        let body: str = http.get_text(req, http.StreamConfig.default())?
+        body
+    } catch {
+        _ => {
+            let req: http.ClientRequest = http.ClientRequest.get(url)
+            let body: str = try { http.get_text(req, http.StreamConfig.default())? } catch { _ => fail ToolError { detail: "webfetch: failed to fetch '$url'" } }
+            strip_tags(body)
+        }
+    }
+    clamp_output_limit(text, max_bytes)
 }
+
+
