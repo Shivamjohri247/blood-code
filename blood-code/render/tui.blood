@@ -73,6 +73,10 @@ pub struct TuiState {
     pub tool_calls: Vec<ToolCallCard>
     pub prompt_history: Vec<str>
     pub history_idx: i64
+    pub search_mode: bool
+    pub search_query: str
+    pub search_matches: Vec<i64>
+    pub search_cursor: u64
 }
 
 pub struct Message {
@@ -157,6 +161,10 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         tool_calls: []
         prompt_history: load_history()
         history_idx: -1i64
+        search_mode: false
+        search_query: ""
+        search_matches: []
+        search_cursor: 0u64
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -780,6 +788,50 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
                 s.scroll_offset = 0i64
                 return .Redraw
             }
+            if code == '/' && mods == 0u8 {
+                s.search_mode = true
+                s.search_query = ""
+                s.search_matches = []
+                s.search_cursor = 0u64
+                return .Redraw
+            }
+            if s.search_mode {
+                if code == terminal.KEY_ESCAPE {
+                    s.search_mode = false
+                    s.search_query = ""
+                    s.search_matches = []
+                    s.search_cursor = 0u64
+                    return .Redraw
+                }
+                if code == terminal.KEY_ENTER || code == terminal.KEY_BACKSPACE || code == terminal.KEY_DELETE {
+                    return .Redraw
+                }
+                if code == 'n' || code == 'N' {
+                    if s.search_matches.len() > 0u64 {
+                        if code == 'n' {
+                            if s.search_cursor + 1u64 < s.search_matches.len() {
+                                s.search_cursor = s.search_cursor + 1u64
+                            } else {
+                                s.search_cursor = 0u64
+                            }
+                        } else {
+                            if s.search_cursor > 0u64 {
+                                s.search_cursor = s.search_cursor - 1u64
+                            } else {
+                                s.search_cursor = s.search_matches.len() - 1u64
+                            }
+                        }
+                    }
+                    return .Redraw
+                }
+                let ch: str = std.text.from_scalar(code)
+                if ch != "" {
+                    std.text.push(mut s.search_query, ch)
+                    recompute_search(mut s)
+                    return .Redraw
+                }
+                return .Redraw
+            }
         } else {
             if code == terminal.KEY_UP {
                 if s.input_state.is_empty() && s.prompt_history.len() > 0u64 {
@@ -1111,6 +1163,25 @@ fn mode_str(mode: agent.PermissionMode) -> str {
 
 fn persist_session_mode(move session_id: str, move session_dir: str, move model: str, move cwd: str, mode: agent.PermissionMode, move git_branch: str, move worktree: str, move name: str) needs { std.sys.Fs, std.sys.Clock } {
     try { agent.append_meta(session_dir, session_id, model, cwd, mode_str(mode), git_branch, worktree, name)? } catch { _ => () }
+}
+
+fn recompute_search(mut s: TuiState) {
+    s.search_matches = []
+    let q: str = s.search_query.clone()
+    if q == "" { return }
+    let idx: i64 = 0i64
+    while idx < s.messages.len().to_i64() {
+        let msg: Message = s.messages[idx.to_u64()].clone()
+        if std.text.contains(msg.content, q) {
+            s.search_matches.push(idx)
+        }
+        idx = idx + 1i64
+    }
+    if s.search_matches.len() > 0u64 {
+        s.search_cursor = 0u64
+    } else {
+        s.search_cursor = 0u64
+    }
 }
 
 fn history_path() -> str needs { std.sys.Env } {

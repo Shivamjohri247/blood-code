@@ -319,6 +319,10 @@ test "cost slash shows accumulated cost and tokens" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -376,6 +380,10 @@ test "usage slash shows accumulated tokens" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -433,6 +441,10 @@ test "model slash without args shows available models for current provider" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -489,6 +501,10 @@ test "model slash without args shows openai models for openai model" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -545,6 +561,10 @@ test "model slash with name changes model_name field" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -603,6 +623,10 @@ test "model slash with effort includes effort in message" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -661,6 +685,10 @@ test "slash theme dispatches Theme action" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor

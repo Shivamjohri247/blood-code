@@ -51,6 +51,10 @@ test "tui permission overlay menu shows on ask" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -118,6 +122,10 @@ test "tui permission overlay menu selection changes on up down" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -194,6 +202,10 @@ test "tui permission overlay menu enter selects current option" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor

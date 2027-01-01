@@ -44,6 +44,10 @@ test "tui queues message when agent running" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -108,6 +112,10 @@ test "tui drains queue after agent finishes" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -172,6 +180,10 @@ test "tui clears queue on agent error" {
             tool_calls: []
             prompt_history: []
             history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
