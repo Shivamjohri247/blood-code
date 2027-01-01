@@ -205,6 +205,15 @@ priv fn build_messages_openai(mut out: std.bytes.Bytes, msgs: Vec<agent.Msg>, fi
                 std.json.push_str(mut out, text)
                 out.push_str("}")
             }
+            agent.Msg.Image { data, media_type } => {
+                if !first { out.push_str(",") }
+                first = false
+                out.push_str("{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:")
+                out.push_str(media_type)
+                out.push_str(";base64,")
+                out.push_str(data)
+                out.push_str("\"}}]}")
+            }
             agent.Msg.Assistant { text, calls } => {
                 if !first { out.push_str(",") }
                 first = false

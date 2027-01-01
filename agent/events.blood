@@ -19,6 +19,7 @@ pub enum Msg {
     User { text: str },
     Assistant { text: str, calls: Vec<ToolCall> },
     ToolResult { call_id: str, content: str, is_error: bool },
+    Image { data: str, media_type: str },
 }
 
 pub struct ToolSpec { pub name: str, pub description: str, pub schema: str }

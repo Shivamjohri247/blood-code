@@ -7,7 +7,7 @@ Date: 2026-12-30. Compiler pin: Blood 0.0.27 (`toolchain: "0.0.27"`).
 
 Goal: a daily-driver terminal coding agent written in Blood. Native binary, no JS runtime, target <=15 MB idle RSS and <=0.05 s startup (measured baselines: Codex 22 MB / 0.07 s, Claude Code 26 MB / 0.01 s, OpenCode 182-194 MB / 0.36 s). Providers: Anthropic, OpenRouter, generic OpenAI-compatible (covers NVIDIA NAPI, Ollama, vLLM). Full Claude-Code/OpenCode tool set, session persistence with compaction, subagents, MCP stdio, plain-then-TUI interface.
 
-Non-goals for v1: websearch (no native backend; v2), Windows (experimental in Blood 0.x), MCP HTTP/SSE transports (stdio only), Bedrock/Vertex, plugin system, web UI.
+Non-goals for v1: Windows (experimental in Blood 0.x), MCP HTTP/SSE transports (stdio only), Bedrock/Vertex, plugin system, web UI.
 
 ## 2. Architecture
 
@@ -83,7 +83,7 @@ Static compile-time registry (no runtime dispatch tables). Tool = name, JSON inp
 | task | subagent spawn (section 7) |
 | mcp__server__tool | dynamic, from connected MCP servers (section 8) |
 
-Deferred: websearch. Loop ends on `end_turn`/no-tool-use or max turns.
+web_search: RivalSearch MCP primary, Jina/Exa REST fallbacks; query + max_results + backend params; returns ranked results with snippets. Loop ends on `end_turn`/no-tool-use or max turns.
 
 ## 6. Sessions and context
 

@@ -9,6 +9,7 @@ pub fn history_chars(history: Vec<Msg>) -> u64 {
             Msg.User { text } => total = total + text.len()
             Msg.Assistant { text, .. } => total = total + text.len()
             Msg.ToolResult { content, .. } => total = total + content.len()
+            Msg.Image { data, .. } => total = total + data.len()
         }
     }
     total
@@ -30,6 +31,7 @@ pub fn summary_prompt(older: Vec<Msg>) -> str {
             Msg.User { text } => { std.text.push(mut sb, "user: "); std.text.push(mut sb, text); std.text.push(mut sb, "\n") }
             Msg.Assistant { text, .. } => { std.text.push(mut sb, "assistant: "); std.text.push(mut sb, text); std.text.push(mut sb, "\n") }
             Msg.ToolResult { content, .. } => { std.text.push(mut sb, "tool: "); std.text.push(mut sb, content); std.text.push(mut sb, "\n") }
+            Msg.Image { .. } => { std.text.push(mut sb, "image: [image data]"); std.text.push(mut sb, "\n") }
         }
     }
     std.text.push(mut sb, "\nEnd of conversation history.\n")
