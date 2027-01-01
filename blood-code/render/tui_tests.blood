@@ -34,6 +34,12 @@ test "tui draw renders the input line" {
         session_dir: ""
         cwd: ""
         subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
     theme_base: "dark"
     theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
     color_depth: std.sys.ColorDepth.Truecolor
@@ -77,6 +83,12 @@ test "on_key_tui quits on q when input empty" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -129,6 +141,12 @@ test "on_key_tui types q when input non-empty" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -182,6 +200,12 @@ test "on_key_tui clears input after slash command" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -235,6 +259,12 @@ test "on_key_tui clears input after model slash command" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -288,6 +318,12 @@ test "on_key_tui quits on Ctrl-D" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -339,6 +375,12 @@ test "tui update accumulates text deltas and flushes on message delta" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -396,6 +438,12 @@ test "tui update accumulates reasoning deltas separately" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -455,6 +503,12 @@ test "tui block-update streaming batches redraws" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -512,6 +566,12 @@ test "tui scrollback detaches follow_tail on up" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -569,6 +629,12 @@ test "tui reasoning_visible toggle on Ctrl+T" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -624,6 +690,12 @@ test "tui update resets reasoning_buf across turns" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -681,6 +753,12 @@ test "on_key_tui cycles permission mode on shift tab" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -743,6 +821,12 @@ test "model slash command sends SetModel to agent task" {
         session_dir: ""
         cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -805,6 +889,12 @@ test "task slash command spawns subagent and sends SpawnSubagent to agent task" 
             session_dir: ""
             cwd: ""
             subagents: []
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -867,6 +957,12 @@ test "tui update shows subagent completed on SubagentCompleted message" {
             subagents: [
                 SubagentInfo { id: "sub-1", prompt: "do-it", status: SubagentStatus.Running, result: "" }
             ]
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -922,6 +1018,12 @@ test "theme_slash_updates_state_and_hot_swaps" {
             session_dir: ""
             cwd: ""
             subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -945,6 +1047,59 @@ test "theme_slash_updates_state_and_hot_swaps" {
         assert state.theme_base == "light"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
+    }
+}
+
+test "overlay_menu_filter_shows_highlight" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            overlay_menu_visible: true
+            overlay_menu_items: slash_command_specs()
+            overlay_menu_query: "cl"
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        filter_overlay_menu(mut state)
+        assert state.tui_filtered.len() > 0u64
+        let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(60, 20)
+        app.draw { mut v => draw_tui(state, mut v) }
+        let screen: str = tui.TestApp.text(app)
+        assert std.text.contains(screen, "clear")
     }
 }
 

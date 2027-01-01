@@ -23,6 +23,9 @@ pub enum PermissionMenuChoice { Yes, YesDontAsk, YesAutoAllow, NoComment }
 @derive(std.Copy, std.Eq)
 pub enum SubagentStatus { Running, Completed, Failed }
 
+@derive(std.Copy, std.Eq)
+pub enum OverlayMenuMode { Slash, Permission, Model }
+
 pub struct SubagentInfo {
     pub id: str
     pub prompt: str
@@ -64,6 +67,12 @@ pub struct TuiState {
     pub theme_base: str
     pub theme: tui.Theme
     pub color_depth: std.sys.ColorDepth
+    pub overlay_menu_visible: bool
+    pub overlay_menu_items: Vec<tui.CommandSpec>
+    pub overlay_menu_query: str
+    pub overlay_menu_selection: u64
+    pub overlay_menu_mode: OverlayMenuMode
+    pub tui_filtered: Vec<u64>
 }
 
 pub struct Message {
@@ -125,6 +134,12 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         theme_base: theme_cfg.base
         theme: tui.Theme.from(theme_from_name(theme_cfg.base), caps.color)
         color_depth: caps.color
+        overlay_menu_visible: false
+        overlay_menu_items: []
+        overlay_menu_query: ""
+        overlay_menu_selection: 0u64
+        overlay_menu_mode: OverlayMenuMode.Slash
+        tui_filtered: []
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -296,6 +311,59 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
                         v.text(full_line, tui.TextOptions { foreground: fg })
                     }
                     idx = idx + 1u64
+                }
+                line_idx = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    v.text("└────────────────────────────────────────────┘", tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
+                }
+            }
+            if s.overlay_menu_visible {
+                let line_idx: i64 = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    v.text("", tui.TextOptions {})
+                }
+                line_idx = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    let title = match s.overlay_menu_mode {
+                        OverlayMenuMode.Slash => "┌─ Slash Commands ────────────────────────┐",
+                        OverlayMenuMode.Permission => "┌─ Permission Required ──────────────────┐",
+                        OverlayMenuMode.Model => "┌─ Select Model ──────────────────────────┐",
+                    }
+                    v.text(title, tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
+                }
+                let filtered: Vec<tui.CommandSpec> = []
+                let idx: u64 = 0u64
+                while idx < s.tui_filtered.len() {
+                    let fi = s.tui_filtered[idx]
+                    if fi < s.overlay_menu_items.len() {
+                        filtered.push(s.overlay_menu_items[fi].clone())
+                    }
+                    idx = idx + 1u64
+                }
+                let fidx: u64 = 0u64
+                while fidx < filtered.len() {
+                    line_idx = msg_line_start
+                    msg_line_start = msg_line_start + 1i64
+                    if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                        let prefix = if fidx == s.overlay_menu_selection { "▸ " } else { "  " }
+                        let line = prefix.clone()
+                        std.text.push(mut line, filtered[fidx].title)
+                        let fg = if fidx == s.overlay_menu_selection { accent_fg } else { text_fg }
+                        let full_line = "│ "
+                        std.text.push(mut full_line, line)
+                        v.text(full_line, tui.TextOptions { foreground: fg })
+                    }
+                    fidx = fidx + 1u64
+                }
+                if filtered.len() == 0u64 {
+                    line_idx = msg_line_start
+                    msg_line_start = msg_line_start + 1i64
+                    if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                        v.text("│ No commands match", tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
+                    }
                 }
                 line_idx = msg_line_start
                 msg_line_start = msg_line_start + 1i64
@@ -573,6 +641,15 @@ fn handle_regular_input(mut s: TuiState, text: str, agent_cmd: std.sync.Channel<
         s.input_state.clear()
         s.is_agent_running = true
         let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: text.clone() })
+    }
+}
+
+fn filter_overlay_menu(mut s: TuiState) {
+    let out: Vec<u64> = []
+    tui.filter_commands(s.overlay_menu_items, s.overlay_menu_query, mut out)
+    s.tui_filtered = out
+    if s.overlay_menu_selection >= s.tui_filtered.len() {
+        s.overlay_menu_selection = 0u64
     }
 }
 
