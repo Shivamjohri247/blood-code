@@ -3,7 +3,7 @@ set -e
 
 FOUND=0
 
-for path in ".harness" "docs/superpowers/plans" "docs/superpowers/specs" "docs/LESSONS.md"; do
+for path in ".harness" "docs/superpowers/plans" "docs/superpowers/specs" "docs/LESSONS.md" "docs/harness"; do
     if git ls-files | grep -E "^${path}(/|$)" 2>/dev/null; then
         echo "ERROR: Forbidden tracked path found: $path"
         FOUND=1
