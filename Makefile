@@ -1,4 +1,4 @@
-.PHONY: build test lint run check-comments
+.PHONY: build test lint run check-comments check-hygiene check-commits
 build:
 	blood build blood_code.main -o target/blood-code
 test:
@@ -7,7 +7,10 @@ lint:
 	blood check && blood lint
 	make check-comments
 check-comments:
-	@echo "Checking for comments in .blood files..."
-	@! grep -rnE '^\s*(//|#)' --include="*.blood" . 2>/dev/null | grep -v "^\s*//" | grep -v "^\s*#" || (echo "ERROR: Comments found in .blood files (garden rule 5)" && exit 1)
+	python3 -I .github/scripts/check-comments.py
+check-hygiene:
+	.github/scripts/check-hygiene.sh
+check-commits:
+	@git log --format='%B' -50 | grep -qiE '^Co-Authored-By:|^Co-authored-by:|^generated with.*claude' && (echo "ERROR: AI attribution found in recent commits" && exit 1) || true
 run: build
 	./target/blood-code

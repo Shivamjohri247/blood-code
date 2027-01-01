@@ -14,7 +14,7 @@ export SDKROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platf
 Gate command (run after every change):
 
 ```
-blood check --all-errors && blood lint && BLOOD_NO_VERDICT_CACHE=1 blood test && blood build blood_code.main -o target/blood-code && blood build perf.main -o target/perf && blood build light.main -o target/perf_light && python3 -I perf/measure.py
+blood check --all-errors && blood lint && make check-comments && make check-hygiene && BLOOD_NO_VERDICT_CACHE=1 blood test && blood build blood_code.main -o target/blood-code && blood build perf.main -o target/perf && blood build light.main -o target/perf_light && python3 -I perf/measure.py
 ```
 
 ## Module structure

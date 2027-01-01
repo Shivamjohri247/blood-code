@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    # docs-only changes don't affect the build; skip CI for them.
     paths-ignore:
       - 'docs/**'
       - '*.md'
@@ -23,16 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
 
-      # Installs the `blood` CLI (prebuilt Linux x86_64 binary from the
-      # anomalyco/blood release pinned by workspace.blood, currently 0.0.27),
-      # verifies its SHA-256 fail-closed, caches the toolchain and the
-      # package-lock deps, and puts `blood` on PATH.
-      # Source: blood docs/releasing.md ("Use a release in another repository")
-      # and .github/actions/setup-blood/action.yml in anomalyco/blood.
       - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.27
 
       - name: Pin deps
@@ -44,7 +37,7 @@ jobs:
       - name: Lint
         run: blood lint
 
-      - name: Check comments in .blood files
+      - name: Check comments in code files
         run: make check-comments
 
       - name: Scan for secrets
@@ -63,3 +56,9 @@ jobs:
 
       - name: Perf regression gate
         run: python3 -I perf/measure.py
+
+      - name: Check hygiene
+        run: make check-hygiene
+
+      - name: Check commits
+        run: make check-commits
