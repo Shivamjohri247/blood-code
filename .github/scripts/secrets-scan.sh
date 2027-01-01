@@ -8,14 +8,17 @@ echo "Scanning for actual secret values..."
 
 # Patterns that match actual secret VALUES (long random strings, base64, etc.)
 # These are the patterns for real credentials, not field/variable names
+# Generic 32+ alnum pattern removed 2027-01-01: false-positives on long test
+# names (theme_*_tests.blood); vendor prefixes below cover real key formats.
 SECRET_PATTERNS=(
     # AWS keys
     "AKIA[0-9A-Z]{16}"
     # GitHub tokens
     "gh[ps]_[0-9a-zA-Z]{36,}"
-    # Generic API keys (32+ chars alphanumeric with dashes/underscores)
-    "[a-zA-Z0-9_\-]{32,}"
-    # Bearer tokens (long base64-like)
+    # Vendor API keys (OpenAI/Anthropic sk-, NVIDIA nvapi-)
+    "sk-[a-zA-Z0-9\-_]{20,}"
+    "nvapi-[a-zA-Z0-9\-_]{20,}"
+    # Bearer tokens (long base64-like, JWT format)
     "eyJ[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+"
     # Private keys
     "-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"
