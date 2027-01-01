@@ -11,6 +11,6 @@ check-comments:
 check-hygiene:
 	.github/scripts/check-hygiene.sh
 check-commits:
-	@git log --format='%B' -50 | grep -qiE '^Co-Authored-By:|^Co-authored-by:|^generated with.*claude' && (echo "ERROR: AI attribution found in recent commits" && exit 1) || true
+	@if git log --format='%B' -50 | grep -qiE '^Co-Authored-By:|^generated with.*claude'; then echo "ERROR: AI attribution found in recent commits"; exit 1; fi
 run: build
 	./target/blood-code

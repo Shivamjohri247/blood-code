@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 import os, subprocess, sys
 
+HASH = chr(35)
+
 def check_blood_comments():
+    pattern = r"^\s*(//|" + HASH + ")"
     result = subprocess.run(
-        ["grep", "-rnE", r"^\s*(//|#)", "--include=*.blood", "."],
+        ["grep", "-rnE", pattern, "--include=*.blood", "."],
         capture_output=True, text=True
     )
     if result.stdout.strip():
@@ -14,7 +17,7 @@ def check_blood_comments():
 
 def check_other_comments():
     extensions = [".sh", ".py", ".yml", ".yaml", "Makefile"]
-    skip_files = {"check-comments.py", "check-hygiene.py"}
+    skip_files = set()
     violations = []
 
     for root, dirs, files in os.walk("."):
@@ -26,9 +29,9 @@ def check_other_comments():
             if any(filepath.endswith(ext) for ext in extensions):
                 with open(filepath, "r") as f:
                     for i, line in enumerate(f, 1):
-                        if i == 1 and line.startswith("#!"):
+                        if i == 1 and line.startswith(HASH + "!"):
                             continue
-                        if "#" in line:
+                        if HASH in line:
                             violations.append(f"{filepath}:{i}:{line.rstrip()}")
 
     if violations:
