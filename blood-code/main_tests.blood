@@ -403,6 +403,8 @@ test "mutation proof: resume meta wiring required for tui state" {
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
             tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor

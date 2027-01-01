@@ -42,6 +42,8 @@ test "tui draw renders the input line" {
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
             tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -93,6 +95,8 @@ test "on_key_tui quits on q when input empty" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -154,6 +158,8 @@ test "on_key_tui types q when input non-empty" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -216,6 +222,8 @@ test "on_key_tui clears input after slash command" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -278,6 +286,8 @@ test "on_key_tui clears input after model slash command" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -340,6 +350,8 @@ test "on_key_tui quits on Ctrl-D" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -400,6 +412,8 @@ test "tui update accumulates text deltas and flushes on message delta" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -465,6 +479,8 @@ test "tui update accumulates reasoning deltas separately" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -533,6 +549,8 @@ test "tui block-update streaming batches redraws" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -599,6 +617,8 @@ test "tui scrollback detaches follow_tail on up" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -665,6 +685,8 @@ test "tui reasoning_visible toggle on Ctrl+T" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -729,6 +751,8 @@ test "tui update resets reasoning_buf across turns" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -794,6 +818,8 @@ test "on_key_tui cycles permission mode on shift tab" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -865,6 +891,8 @@ test "model slash command sends SetModel to agent task" {
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -936,6 +964,8 @@ test "task slash command spawns subagent and sends SpawnSubagent to agent task" 
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: []
+        history_idx: -1i64
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -1007,6 +1037,8 @@ test "tui update shows subagent completed on SubagentCompleted message" {
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
             tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1070,6 +1102,8 @@ test "theme_slash_updates_state_and_hot_swaps" {
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
             tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1138,6 +1172,8 @@ test "model_picker_arrow_nav_selects_model" {
             overlay_menu_items: agent.available_models(agent.ProviderKind.Anthropic).map(|m| tui.CommandSpec { id: 0u32, title: m.clone(), hint: "", shortcut: "", group: "model" })
             tui_filtered: []
             tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1212,6 +1248,8 @@ test "overlay_menu_filter_shows_highlight" {
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
             tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1266,6 +1304,8 @@ test "slash_autocomplete_enter_runs_highlighted" {
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
             tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1296,6 +1336,76 @@ test "slash_autocomplete_enter_runs_highlighted" {
         on_key_tui(mut state, ev_enter, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.overlay_menu_visible == false
 
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
+    }
+}
+
+test "prompt_history_up_recalls_down_advances" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "claude-sonnet-5-6"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
+            tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
+        handle_regular_input(mut state, "hello world", agent_cmd_ch)
+        assert state.prompt_history.len() == 1u64
+        assert state.history_idx == -1i64
+        let ev_up = terminal.Event.Key { code: terminal.KEY_UP, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_UP, us_key: .None }
+        let _action = on_key_tui(mut state, ev_up, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.input_state.text() == "hello world"
+        assert state.history_idx == 0i64
+        let ev_down = terminal.Event.Key { code: terminal.KEY_DOWN, mods: 0u8, kind: terminal.KEY_PRESS, key: terminal.KEY_DOWN, us_key: .None }
+        let _action2 = on_key_tui(mut state, ev_down, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.input_state.text() == ""
+        assert state.history_idx == -1i64
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
@@ -1344,6 +1454,8 @@ test "tool_call_card_lifecycle" {
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
             tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor

@@ -71,6 +71,8 @@ pub struct TuiState {
     pub overlay_menu_mode: OverlayMenuMode
     pub tui_filtered: Vec<u64>
     pub tool_calls: Vec<ToolCallCard>
+    pub prompt_history: Vec<str>
+    pub history_idx: i64
 }
 
 pub struct Message {
@@ -153,6 +155,8 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
         tool_calls: []
+        prompt_history: load_history()
+        history_idx: -1i64
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -715,14 +719,17 @@ fn handle_slash_input(mut s: TuiState, text: str, agent_cmd: std.sync.Channel<Ag
     s.input_state.clear()
 }
 
-fn handle_regular_input(mut s: TuiState, text: str, agent_cmd: std.sync.Channel<AgentCmd>) {
+fn handle_regular_input(mut s: TuiState, text: str, agent_cmd: std.sync.Channel<AgentCmd>) needs { std.sys.Fs, std.sys.Env } {
     if s.is_agent_running {
         s.queued_messages.push(text.clone())
     } else {
+        s.prompt_history.push(text.clone())
         s.messages.push(Message { role: .User, content: text.clone(), is_streaming: false })
         s.input_state.clear()
         s.is_agent_running = true
+        s.history_idx = -1i64
         let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: text.clone() })
+        append_history(text)
     }
 }
 
@@ -735,7 +742,7 @@ fn filter_overlay_menu(mut s: TuiState) {
     }
 }
 
-fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>, tui_inbox: std.sync.Channel<TuiMsg>, perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice>) -> tui.Action needs { std.sys.Fs, std.sys.Clock } {
+fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<AgentCmd>, tui_inbox: std.sync.Channel<TuiMsg>, perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice>) -> tui.Action needs { std.sys.Fs, std.sys.Clock, std.sys.Env } {
     if ev is .Key { code, mods, kind, .. } {
         if kind == terminal.KEY_RELEASE { return .None }
 
@@ -775,9 +782,36 @@ fn on_key_tui(mut s: TuiState, ev: terminal.Event, agent_cmd: std.sync.Channel<A
             }
         } else {
             if code == terminal.KEY_UP {
+                if s.input_state.is_empty() && s.prompt_history.len() > 0u64 {
+                    if s.history_idx < 0i64 {
+                        s.history_idx = s.prompt_history.len().to_i64() - 1i64
+                    } else if s.history_idx > 0i64 {
+                        s.history_idx = s.history_idx - 1i64
+                    }
+                    let idx: u64 = s.history_idx.to_u64()
+                    let item = s.prompt_history[idx].clone()
+                    s.input_state.clear()
+                    s.input_state.insert(item)
+                    return .Redraw
+                }
                 s.follow_tail = false
                 s.scroll_offset = -1i64
                 return .Redraw
+            }
+            if code == terminal.KEY_DOWN {
+                if s.history_idx >= 0i64 {
+                    s.history_idx = s.history_idx + 1i64
+                    if s.history_idx >= s.prompt_history.len().to_i64() {
+                        s.history_idx = -1i64
+                        s.input_state.clear()
+                        return .Redraw
+                    }
+                    let idx: u64 = s.history_idx.to_u64()
+                    let item = s.prompt_history[idx].clone()
+                    s.input_state.clear()
+                    s.input_state.insert(item)
+                    return .Redraw
+                }
             }
         }
 
@@ -1077,4 +1111,36 @@ fn mode_str(mode: agent.PermissionMode) -> str {
 
 fn persist_session_mode(move session_id: str, move session_dir: str, move model: str, move cwd: str, mode: agent.PermissionMode, move git_branch: str, move worktree: str, move name: str) needs { std.sys.Fs, std.sys.Clock } {
     try { agent.append_meta(session_dir, session_id, model, cwd, mode_str(mode), git_branch, worktree, name)? } catch { _ => () }
+}
+
+fn history_path() -> str needs { std.sys.Env } {
+    let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
+    let dir: str = std.path.join_in(std.path.host_flavor(), home, ".blood-code")
+    std.path.join_in(std.path.host_flavor(), dir, "history")
+}
+
+fn load_history() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+    let path: str = history_path()
+    let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
+    if !exists { return [] }
+    let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+    if text == "" { return [] }
+    let lines: Vec<str> = std.text.split(text, "\n")
+    lines
+}
+
+fn append_history(text: str) needs { std.sys.Fs, std.sys.Env } {
+    if text == "" { return }
+    let path: str = history_path()
+    let existing: Vec<str> = load_history()
+    let last: str = if existing.len() > 0u64 { existing[existing.len() - 1u64].clone() } else { "" }
+    if last == text { return }
+    let out: str = ""
+    for line in existing {
+        std.text.push(mut out, line)
+        std.text.push(mut out, "\n")
+    }
+    std.text.push(mut out, text)
+    std.text.push(mut out, "\n")
+    try { std.sys.write_text(path, out)? } catch { _ => () }
 }
