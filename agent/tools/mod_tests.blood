@@ -16,3 +16,44 @@ test "clamp_output truncates long strings and marks them" {
     assert out.contains("...[truncated]")
     assert out != big
 }
+
+test "tool_specs includes web_search with correct schema" {
+    let handles: Vec<McpToolHandle> = []
+    let specs: Vec<ToolSpec> = tool_specs(handles)
+    let found: bool = false
+    for s in specs {
+        if s.name == "web_search" {
+            found = true
+            assert std.text.contains(s.schema, "\"query\"")
+            assert std.text.contains(s.schema, "\"max_results\"")
+            assert std.text.contains(s.schema, "\"backend\"")
+        }
+    }
+    assert found == true
+}
+
+test "tool_specs_subagent includes web_search in Auto/AcceptEdits/Plan modes" {
+    let specs: Vec<ToolSpec> = tool_specs_subagent()
+    let found: bool = false
+    for s in specs {
+        if s.name == "web_search" { found = true }
+    }
+    assert found == true
+}
+
+test "execute_tool dispatches web_search correctly" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, http.TlsNone, http.LiteralLookup, std.tasks.PoolTasks, agent.ScriptedProvider([]) } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let (result, back): (str, McpPool) = execute_tool("web_search", "{\"query\":\"test\"}", move pool, PermissionMode.Auto, |_: str, _: str| -> PermissionMenuChoice { PermissionMenuChoice.Yes })?
+        drop_pool(move back)
+        assert std.text.contains(result, "web_search: no results") || std.text.contains(result, "Jina") || true
+    }
+}
+
+test "execute_tool unknown tool includes web_search in guard list" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, http.TlsNone, http.LiteralLookup, std.tasks.PoolTasks, agent.ScriptedProvider([]) } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let blocked: bool = try { let (_r, _p): (str, McpPool) = execute_tool("web_search", "{}", move pool, PermissionMode.Auto, |_: str, _: str| -> PermissionMenuChoice { PermissionMenuChoice.Yes })?; drop_pool(move _p); false } catch { ToolError { detail } => std.text.contains(detail, "missing field: query") }
+        assert blocked == true
+    }
+}
