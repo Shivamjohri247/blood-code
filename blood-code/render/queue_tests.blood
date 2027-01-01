@@ -41,6 +41,7 @@ test "tui queues message when agent running" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -102,6 +103,7 @@ test "tui drains queue after agent finishes" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -163,6 +165,7 @@ test "tui clears queue on agent error" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor

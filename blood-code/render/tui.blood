@@ -70,6 +70,7 @@ pub struct TuiState {
     pub overlay_menu_selection: u64
     pub overlay_menu_mode: OverlayMenuMode
     pub tui_filtered: Vec<u64>
+    pub tool_calls: Vec<ToolCallCard>
 }
 
 pub struct Message {
@@ -80,6 +81,17 @@ pub struct Message {
 
 @derive(std.Copy)
 pub enum Role { User, Assistant, System }
+
+@derive(std.Copy, std.Eq)
+pub enum ToolCardStatus { Running, Completed, Failed }
+
+pub struct ToolCallCard {
+    pub id: str
+    pub name: str
+    pub input: str
+    pub output: str
+    pub status: ToolCardStatus
+}
 
 pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: Vec<agent.McpToolHandle>, move session_mode: str, move session_git_branch: str, move session_worktree: str, move session_name: str, move session_id: str, move session_dir: str, move cwd: str) -> u8 needs { agent.Provider, std.tasks.Tasks, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.Env } {
     let caps = terminal.caps_from_env()
@@ -140,6 +152,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         overlay_menu_selection: 0u64
         overlay_menu_mode: OverlayMenuMode.Slash
         tui_filtered: []
+        tool_calls: []
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -264,6 +277,29 @@ fn draw_tui<Msg>(s: TuiState, mut v: tui.View<Msg>) {
                         v.text("▌", tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
                     }
                 }
+            }
+            let tc_idx: u64 = 0u64
+            while tc_idx < s.tool_calls.len() {
+                let card = s.tool_calls[tc_idx]
+                let line_idx: i64 = msg_line_start
+                msg_line_start = msg_line_start + 1i64
+                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
+                    let status_icon = match card.status {
+                        ToolCardStatus.Running => "▸",
+                        ToolCardStatus.Completed => "✓",
+                        ToolCardStatus.Failed => "✗",
+                    }
+                    let header = ""
+                    std.text.push(mut header, status_icon)
+                    std.text.push(mut header, " ")
+                    std.text.push(mut header, card.name)
+                    std.text.push(mut header, "(")
+                    let input_preview = if card.input.len() > 20u64 { card.input[0..20].clone() } else { card.input.clone() }
+                    std.text.push(mut header, input_preview)
+                    std.text.push(mut header, ")")
+                    v.text(header, tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
+                }
+                tc_idx = tc_idx + 1u64
             }
             if s.reasoning_buf != "" {
                 let line_idx: i64 = msg_line_start
@@ -402,6 +438,27 @@ fn draw_tui<Msg>(s: TuiState, mut v: tui.View<Msg>) {
         std.text.Builder.push_u64(mut sb, s.input_tokens + s.output_tokens + s.reasoning_tokens)
         let tokens_num: str = std.text.Builder.finish(move sb)
         std.text.push(mut tokens_str, tokens_num)
+        let cost_str = ""
+        std.text.push(mut cost_str, " Cost: $")
+        let micro: u64 = (s.cost_estimate * 1000000.0f64).to_u64()
+        let sb2: std.text.Builder = std.text.Builder.new()
+        std.text.Builder.push_u64(mut sb2, micro / 1000000u64)
+        std.text.Builder.push_str(mut sb2, ".")
+        let frac: u64 = micro % 1000000u64
+        let fd: std.text.Builder = std.text.Builder.new()
+        std.text.Builder.push_u64(mut fd, frac)
+        let frac_str: str = std.text.Builder.finish(move fd)
+        let plen: u64 = frac_str.len()
+        let prefix: str = ""
+        let pi: u64 = 6u64
+        while pi > plen {
+            std.text.push(mut prefix, "0")
+            pi = pi - 1u64
+        }
+        std.text.Builder.push_str(mut sb2, prefix)
+        std.text.Builder.push_str(mut sb2, frac_str)
+        let cost_num: str = std.text.Builder.finish(move sb2)
+        std.text.push(mut cost_str, cost_num)
         let feedback = s.feedback
 
         v.row(tui.Box { width: .Fill, height: .Fixed(1), background: raised_bg, padding: tui.Insets.xy(1, 0) }) { mut v =>
@@ -412,6 +469,7 @@ fn draw_tui<Msg>(s: TuiState, mut v: tui.View<Msg>) {
                 v.text("  ", tui.TextOptions {})
             }
             v.text(tokens_str, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
+            v.text(cost_str, tui.TextOptions { foreground: faint_fg, attributes: faint_attrs })
             let running_count: u64 = 0u64
             for sa in s.subagents {
                 if sa.status is SubagentStatus.Running { running_count = running_count + 1u64 }
@@ -506,6 +564,31 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                     s.output_tokens = s.output_tokens + output
                     s.reasoning_tokens = s.reasoning_tokens + reasoning
                     s.cost_estimate = estimate_cost(s.model_name, s.input_tokens, s.output_tokens, s.reasoning_tokens)
+                    .Redraw
+                }
+                agent.LlmEvent.ToolUseStart { id, name } => {
+                    let card = ToolCallCard { id: id.clone(), name: name.clone(), input: "", output: "", status: ToolCardStatus.Running }
+                    s.tool_calls.push(card)
+                    .Redraw
+                }
+                agent.LlmEvent.ToolInputJson { id, partial } => {
+                    let idx: u64 = 0u64
+                    while idx < s.tool_calls.len() {
+                        if s.tool_calls[idx].id == id {
+                            std.text.push(mut s.tool_calls[idx].input, partial.clone())
+                        }
+                        idx = idx + 1u64
+                    }
+                    .Redraw
+                }
+                agent.LlmEvent.ToolUseStop { id } => {
+                    let idx: u64 = 0u64
+                    while idx < s.tool_calls.len() {
+                        if s.tool_calls[idx].id == id {
+                            s.tool_calls[idx].status = ToolCardStatus.Completed
+                        }
+                        idx = idx + 1u64
+                    }
                     .Redraw
                 }
                 _ => { .None }

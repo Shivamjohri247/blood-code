@@ -316,6 +316,7 @@ test "cost slash shows accumulated cost and tokens" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -370,6 +371,7 @@ test "usage slash shows accumulated tokens" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -424,6 +426,7 @@ test "model slash without args shows available models for current provider" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -477,6 +480,7 @@ test "model slash without args shows openai models for openai model" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -530,6 +534,7 @@ test "model slash with name changes model_name field" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -585,6 +590,7 @@ test "model slash with effort includes effort in message" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -640,6 +646,7 @@ test "slash theme dispatches Theme action" {
             overlay_menu_selection: 0u64
             overlay_menu_mode: OverlayMenuMode.Slash
             tui_filtered: []
+            tool_calls: []
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
