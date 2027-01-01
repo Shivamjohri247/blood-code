@@ -290,8 +290,6 @@ test "cost slash shows accumulated cost and tokens" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -352,8 +350,6 @@ test "usage slash shows accumulated tokens" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -414,8 +410,6 @@ test "model slash without args shows available models for current provider" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -475,8 +469,6 @@ test "model slash without args shows openai models for openai model" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -536,8 +528,6 @@ test "model slash with name changes model_name field" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -599,8 +589,6 @@ test "model slash with effort includes effort in message" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -662,8 +650,6 @@ test "slash theme dispatches Theme action" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64

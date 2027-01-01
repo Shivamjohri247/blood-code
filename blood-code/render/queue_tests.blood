@@ -15,8 +15,6 @@ test "tui queues message when agent running" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -84,8 +82,6 @@ test "tui drains queue after agent finishes" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: ["queued msg 1", "queued msg 2"]
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -153,8 +149,6 @@ test "tui clears queue on agent error" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: ["queued msg 1", "queued msg 2"]
             streaming_delta_count: 0u64
             scroll_offset: 0i64
