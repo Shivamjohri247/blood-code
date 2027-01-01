@@ -310,6 +310,9 @@ test "cost slash shows accumulated cost and tokens" {
             session_dir: ""
             cwd: ""
             subagents: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Cost, agent_cmd_ch)
@@ -355,6 +358,9 @@ test "usage slash shows accumulated tokens" {
             session_dir: ""
             cwd: ""
             subagents: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Usage, agent_cmd_ch)
@@ -400,6 +406,9 @@ test "model slash without args shows available models for current provider" {
             session_dir: ""
             cwd: ""
             subagents: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "", effort: "" }, agent_cmd_ch)
@@ -445,6 +454,9 @@ test "model slash without args shows openai models for openai model" {
             session_dir: ""
             cwd: ""
             subagents: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "", effort: "" }, agent_cmd_ch)
@@ -490,6 +502,9 @@ test "model slash with name changes model_name field" {
             session_dir: ""
             cwd: ""
             subagents: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "gpt-4o-mini", effort: "" }, agent_cmd_ch)
@@ -536,6 +551,9 @@ test "model slash with effort includes effort in message" {
             session_dir: ""
             cwd: ""
             subagents: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
         }
         let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
         handle_slash_action(mut state, SlashAction.Model { name: "gpt-4o", effort: "high" }, agent_cmd_ch)
@@ -545,5 +563,60 @@ test "model slash with effort includes effort in message" {
         match state.messages[0] {
             Message { content, .. } => assert std.text.contains(content, "Model set to: gpt-4o (effort: high)")
         }
+    }
+}
+
+test "slash theme dispatches Theme action" {
+    provide { std.sys.MemFs() } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "claude-sonnet-5-6"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let cmd_opt = parse_slash("/theme light")
+        match cmd_opt {
+            .Some(cmd) => {
+                let action = dispatch_slash(cmd)
+                match action {
+                    SlashAction.Theme { name } => assert name == "light"
+                    _ => assert false
+                }
+                handle_slash_action(mut state, action, agent_cmd_ch)
+            }
+            .None => assert false
+        }
+        std.sync.Channel.release(agent_cmd_ch)
     }
 }

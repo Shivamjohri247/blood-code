@@ -34,6 +34,9 @@ test "tui draw renders the input line" {
         session_dir: ""
         cwd: ""
         subagents: []
+    theme_base: "dark"
+    theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+    color_depth: std.sys.ColorDepth.Truecolor
     }
     let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
     app.draw { mut v => draw_tui(state, mut v) }
@@ -41,7 +44,7 @@ test "tui draw renders the input line" {
 }
 
 test "on_key_tui quits on q when input empty" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -74,6 +77,9 @@ test "on_key_tui quits on q when input empty" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -89,7 +95,7 @@ test "on_key_tui quits on q when input empty" {
 }
 
 test "on_key_tui types q when input non-empty" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         input_state.set_text("hello")
         let state: TuiState = TuiState {
@@ -123,6 +129,9 @@ test "on_key_tui types q when input non-empty" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -139,7 +148,7 @@ test "on_key_tui types q when input non-empty" {
 }
 
 test "on_key_tui clears input after slash command" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         input_state.set_text("/clear")
         let state: TuiState = TuiState {
@@ -173,6 +182,9 @@ test "on_key_tui clears input after slash command" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -189,7 +201,7 @@ test "on_key_tui clears input after slash command" {
 }
 
 test "on_key_tui clears input after model slash command" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         input_state.set_text("/model gpt-4")
         let state: TuiState = TuiState {
@@ -223,6 +235,9 @@ test "on_key_tui clears input after model slash command" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -240,7 +255,7 @@ test "on_key_tui clears input after model slash command" {
 }
 
 test "on_key_tui quits on Ctrl-D" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -273,6 +288,9 @@ test "on_key_tui quits on Ctrl-D" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -288,7 +306,7 @@ test "on_key_tui quits on Ctrl-D" {
 }
 
 test "tui update accumulates text deltas and flushes on message delta" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -321,6 +339,9 @@ test "tui update accumulates text deltas and flushes on message delta" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -342,7 +363,7 @@ test "tui update accumulates text deltas and flushes on message delta" {
 }
 
 test "tui update accumulates reasoning deltas separately" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -375,6 +396,9 @@ test "tui update accumulates reasoning deltas separately" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -398,7 +422,7 @@ test "tui update accumulates reasoning deltas separately" {
 }
 
 test "tui block-update streaming batches redraws" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -431,6 +455,9 @@ test "tui block-update streaming batches redraws" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -452,7 +479,7 @@ test "tui block-update streaming batches redraws" {
 }
 
 test "tui scrollback detaches follow_tail on up" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -485,6 +512,9 @@ test "tui scrollback detaches follow_tail on up" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -506,7 +536,7 @@ test "tui scrollback detaches follow_tail on up" {
 }
 
 test "tui reasoning_visible toggle on Ctrl+T" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -539,6 +569,9 @@ test "tui reasoning_visible toggle on Ctrl+T" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -558,7 +591,7 @@ test "tui reasoning_visible toggle on Ctrl+T" {
 }
 
 test "tui update resets reasoning_buf across turns" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -591,6 +624,9 @@ test "tui update resets reasoning_buf across turns" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -612,7 +648,7 @@ test "tui update resets reasoning_buf across turns" {
 }
 
 test "on_key_tui cycles permission mode on shift tab" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -645,6 +681,9 @@ test "on_key_tui cycles permission mode on shift tab" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -670,7 +709,7 @@ test "on_key_tui cycles permission mode on shift tab" {
 }
 
 test "model slash command sends SetModel to agent task" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         input_state.set_text("/model gpt-4o")
         let state: TuiState = TuiState {
@@ -704,6 +743,9 @@ test "model slash command sends SetModel to agent task" {
         session_dir: ""
         cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -729,7 +771,7 @@ test "model slash command sends SetModel to agent task" {
 }
 
 test "task slash command spawns subagent and sends SpawnSubagent to agent task" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         input_state.set_text("/task do-it")
         let state: TuiState = TuiState {
@@ -763,6 +805,9 @@ test "task slash command spawns subagent and sends SpawnSubagent to agent task" 
             session_dir: ""
             cwd: ""
             subagents: []
+        theme_base: "dark"
+        theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+        color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -787,7 +832,7 @@ test "task slash command spawns subagent and sends SpawnSubagent to agent task" 
 }
 
 test "tui update shows subagent completed on SubagentCompleted message" {
-    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, agent.Provider = agent.ScriptedProvider([]) } {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -822,6 +867,9 @@ test "tui update shows subagent completed on SubagentCompleted message" {
             subagents: [
                 SubagentInfo { id: "sub-1", prompt: "do-it", status: SubagentStatus.Running, result: "" }
             ]
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
         }
         let wake = terminal.WakeChannel.open()
         let _waker = wake.waker()
@@ -835,6 +883,66 @@ test "tui update shows subagent completed on SubagentCompleted message" {
             }
         }
         assert state.feedback == "Subagent completed"
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+    }
+}
+
+test "theme_slash_updates_state_and_hot_swaps" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let app: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
+        let dark_output: str = ""
+        app.draw { mut v => draw_tui(state, mut v) }
+        dark_output = app.ansi_str()
+
+        update_tui(mut state, TuiMsg.Theme { name: "light" }, _waker, agent_cmd_ch)
+
+        let app2: tui.TestApp<TuiMsg> = tui.TestApp.new<TuiMsg>(40, 12)
+        let light_output: str = ""
+        app2.draw { mut v => draw_tui(state, mut v) }
+        light_output = app2.ansi_str()
+
+        assert dark_output != light_output
+        assert state.theme_base == "light"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
     }

@@ -4,6 +4,7 @@ pub enum TuiMsg {
     LlmEvent { event: agent.LlmEvent },
     Quit,
     PermissionResponse { choice: PermissionMenuChoice },
+    Theme { name: str },
     SubagentSpawned { id: str, prompt: str },
     SubagentCompleted { id: str, result: str },
     SubagentFailed { id: str, error: str },
@@ -60,6 +61,9 @@ pub struct TuiState {
     pub session_name: str
     pub cwd: str
     pub subagents: Vec<SubagentInfo>
+    pub theme_base: str
+    pub theme: tui.Theme
+    pub color_depth: std.sys.ColorDepth
 }
 
 pub struct Message {
@@ -74,8 +78,9 @@ pub enum Role { User, Assistant, System }
 pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: Vec<agent.McpToolHandle>, move session_mode: str, move session_git_branch: str, move session_worktree: str, move session_name: str, move session_id: str, move session_dir: str, move cwd: str) -> u8 needs { agent.Provider, std.tasks.Tasks, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.Env } {
     let caps = terminal.caps_from_env()
     let model_name = req.model.clone()
-    let ui_cfg = tui.RunConfig { title: "blood-code" }
-    let rt = tui.Runtime.new<TuiMsg>(80u16, 24u16, ui.tokens.Theme.Dark, caps, ui_cfg)
+    let theme_cfg = load_theme_config()
+    let ui_cfg = tui.RunConfig { title: "blood-code", alt_screen: true }
+    let rt = tui.Runtime.new<TuiMsg>(80u16, 24u16, theme_from_name(theme_cfg.base), caps, ui_cfg)
     let wake = terminal.WakeChannel.open()
     defer terminal.WakeChannel.close(move wake)
     let waker = wake.waker()
@@ -117,6 +122,9 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         session_dir: session_dir
         cwd: cwd
         subagents: []
+        theme_base: theme_cfg.base
+        theme: tui.Theme.from(theme_from_name(theme_cfg.base), caps.color)
+        color_depth: caps.color
     }
     let status: i32 = scope(max_concurrency = 2u64) {
         let agent_task = fork {
@@ -200,15 +208,15 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
 }
 
 fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
-    let accent_fg = v.theme.accent.foreground
-    let accent_attrs = v.theme.accent.attributes
-    let faint_fg = v.theme.faint.foreground
-    let faint_attrs = v.theme.faint.attributes
-    let text_fg = v.theme.text.foreground
-    let border_fg = v.theme.border
-    let base_bg = v.theme.base
-    let raised_bg = v.theme.raised
-    let sunken_bg = v.theme.sunken
+    let accent_fg = s.theme.accent.foreground
+    let accent_attrs = s.theme.accent.attributes
+    let faint_fg = s.theme.faint.foreground
+    let faint_attrs = s.theme.faint.attributes
+    let text_fg = s.theme.text.foreground
+    let border_fg = s.theme.border
+    let base_bg = s.theme.base
+    let raised_bg = s.theme.raised
+    let sunken_bg = s.theme.sunken
 
     v.col(tui.Box { width: .Fill, height: .Fill }) { mut v =>
         v.row(tui.Box { width: .Fill, height: .Fixed(1), background: raised_bg, padding: tui.Insets.xy(1, 0) }) { mut v =>
@@ -375,7 +383,7 @@ fn draw_tui(s: TuiState, mut v: tui.View<TuiMsg>) {
     }
 }
 
-fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: std.sync.Channel<AgentCmd>) -> tui.Action needs { std.sys.Fs } {
+fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: std.sync.Channel<AgentCmd>) -> tui.Action needs { std.sys.Fs, std.sys.Env } {
     match msg {
         TuiMsg.LlmEvent { event } => {
             match event {
@@ -428,6 +436,13 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
                 }
                 _ => { .None }
             }
+        }
+        TuiMsg.Theme { name } => {
+            let name_owned = name.clone()
+            s.theme_base = name_owned.clone()
+            s.theme = tui.Theme.from(theme_from_name(name_owned), s.color_depth)
+            save_theme_config(ThemeConfig { base: name_owned })
+            .Redraw
         }
         TuiMsg.Quit => .Quit,
         TuiMsg.PermissionResponse { choice } => {
@@ -760,6 +775,11 @@ fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync
             std.text.Builder.push_u64(mut sb, s.input_tokens + s.output_tokens + s.reasoning_tokens)
             let usage_str: str = std.text.Builder.finish(move sb)
             s.messages.push(Message { role: .System, content: usage_str, is_streaming: false })
+        }
+        SlashAction.Theme { name } => {
+            let cmd_text = "/theme "
+            std.text.push(mut cmd_text, name)
+            let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.Run { text: cmd_text })
         }
         SlashAction.Unknown { name } => {
             let name_owned = name.clone()

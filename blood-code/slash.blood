@@ -84,7 +84,21 @@ pub enum SlashAction {
     Cost,
     Usage,
     Task { prompt: str, model: str, system: str },
+    Theme { name: str },
     Unknown { name: str },
+}
+
+pub fn slash_command_specs() -> Vec<tui.CommandSpec> {
+    let specs: Vec<tui.CommandSpec> = []
+    specs.push(tui.CommandSpec { id: 1u32, title: "help", hint: "Show slash commands", shortcut: "?", group: "slash" })
+    specs.push(tui.CommandSpec { id: 2u32, title: "clear", hint: "Clear message history", shortcut: "", group: "slash" })
+    specs.push(tui.CommandSpec { id: 3u32, title: "model", hint: "Show or set model [effort]", shortcut: "", group: "slash" })
+    specs.push(tui.CommandSpec { id: 4u32, title: "task", hint: "Spawn subagent [model] [system]", shortcut: "", group: "slash" })
+    specs.push(tui.CommandSpec { id: 5u32, title: "quit", hint: "Exit blood-code", shortcut: "q", group: "slash" })
+    specs.push(tui.CommandSpec { id: 6u32, title: "cost", hint: "Show accumulated cost", shortcut: "", group: "slash" })
+    specs.push(tui.CommandSpec { id: 7u32, title: "usage", hint: "Show token usage", shortcut: "", group: "slash" })
+    specs.push(tui.CommandSpec { id: 8u32, title: "theme", hint: "Toggle dark/light theme", shortcut: "", group: "slash" })
+    specs
 }
 
 pub fn dispatch_slash(cmd: SlashCommand) -> SlashAction {
@@ -116,6 +130,13 @@ pub fn dispatch_slash(cmd: SlashCommand) -> SlashAction {
         let model = if cmd.args.len() > 1u64 { cmd.args[1].clone() } else { "" }
         let system = if cmd.args.len() > 2u64 { cmd.args[2].clone() } else { "" }
         return SlashAction.Task { prompt, model, system }
+    }
+    if cmd.name == "theme" {
+        if cmd.args.len() == 0u64 {
+            return SlashAction.Theme { name: "dark" }
+        }
+        let name = cmd.args[0].clone()
+        return SlashAction.Theme { name }
     }
     SlashAction.Unknown { name: cmd.name.clone() }
 }
