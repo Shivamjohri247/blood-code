@@ -125,6 +125,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                         agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
                         agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
                         agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
+                        agent.ProviderError.RateLimited { retry_after } => { std.sys.Stdio.eprintln("rate limited retry_after $retry_after"); return 1u8 }
                     }
                     0u8
                 }
@@ -141,6 +142,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                         agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
                         agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
                         agent.ProviderError.BadStatus { status, body } => { std.sys.Stdio.eprintln("bad status $status: $body"); return 1u8 }
+                        agent.ProviderError.RateLimited { retry_after } => { std.sys.Stdio.eprintln("rate limited retry_after $retry_after"); return 1u8 }
                     }
                     0u8
                 }

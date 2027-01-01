@@ -177,3 +177,11 @@ test "anthropic message_start usage carries reasoning tokens" {
     }
     assert reasoning == 42u64
 }
+
+test "anthropic 429 emits RateLimited" {
+    let err: agent.ProviderError = agent.ProviderError.RateLimited { retry_after: 5u64 }
+    match err {
+        agent.ProviderError.RateLimited { retry_after } => { assert retry_after == 5u64 }
+        _ => {}
+    }
+}

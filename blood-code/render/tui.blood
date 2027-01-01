@@ -221,7 +221,7 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                                 std.Result.Err { .. } => false
                             }
                         })? } catch {
-                            agent.ProviderError.NoKey { .. } | agent.ProviderError.Transport { .. } | agent.ProviderError.BadStatus { .. } => {
+                            agent.ProviderError.NoKey { .. } | agent.ProviderError.Transport { .. } | agent.ProviderError.BadStatus { .. } | agent.ProviderError.RateLimited { .. } => {
                                 let err_str: str = "subagent failed"
                                 let _ = std.sync.Channel.try_send(inbox, TuiMsg.SubagentFailed { id: sub_id.clone(), error: err_str })
                                 let _ = waker.wake()

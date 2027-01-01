@@ -15,6 +15,7 @@ pub fn tool_task(input: str) -> str needs { Provider, std.sys.Process, std.sys.F
         ProviderError.NoKey { provider } => fail ToolError { detail: "subagent no key: $provider" }
         ProviderError.Transport { detail } => fail ToolError { detail: detail }
         ProviderError.BadStatus { status, body } => fail ToolError { detail: "subagent bad status $status: $body" }
+        ProviderError.RateLimited { retry_after } => fail ToolError { detail: "subagent rate limited retry_after $retry_after" }
     }
     clamp_output(result)
 }
