@@ -1,7 +1,7 @@
 namespace agent
 
 test "run_agent: text-only turn ends immediately" {
-	provide { ScriptedProvider([StubTurn { text: "done", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+	provide { ScriptedProvider([StubTurn { text: "done", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
 		let empty_handles: Vec<McpToolHandle> = []
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-1-${id}"
@@ -17,7 +17,7 @@ test "run_agent: a tool call executes and its result is fed back" {
 	provide { ScriptedProvider([
 		StubTurn { text: "", calls: [ToolCall { id: "c1", name: "bash", input: "{\"command\":\"echo done\"}" }], stop_reason: "tool_use" },
 		StubTurn { text: "all done", calls: [], stop_reason: "end_turn" },
-	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-2-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
@@ -33,7 +33,7 @@ test "run_agent: a tool call executes and its result is fed back" {
 }
 
 test "run_agent: stops at max_turns" {
-	provide { ScriptedProvider([StubTurn { text: "", calls: [ToolCall { id: "c", name: "bash", input: "{\"command\":\"true\"}" }], stop_reason: "tool_use" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+	provide { ScriptedProvider([StubTurn { text: "", calls: [ToolCall { id: "c", name: "bash", input: "{\"command\":\"true\"}" }], stop_reason: "tool_use" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-3-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
@@ -48,7 +48,7 @@ test "run_agent: assistant text and tool_result content are appended to session 
 	provide { ScriptedProvider([
 		StubTurn { text: "", calls: [ToolCall { id: "c1", name: "bash", input: "{\"command\":\"echo hi\"}" }], stop_reason: "tool_use" },
 		StubTurn { text: "done now", calls: [], stop_reason: "end_turn" },
-	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-append-${id}"
 		let empty_handles: Vec<McpToolHandle> = []
@@ -78,7 +78,7 @@ test "run_agent: PreToolUse hook returning false blocks tool execution" {
 	provide { ScriptedProvider([
 		StubTurn { text: "", calls: [ToolCall { id: "c1", name: "bash", input: "{\"command\":\"echo done\"}" }], stop_reason: "tool_use" },
 		StubTurn { text: "all done", calls: [], stop_reason: "end_turn" },
-	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
 		let empty_handles: Vec<McpToolHandle> = []
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-hook-block-${id}"
@@ -100,7 +100,7 @@ priv fn block_user_prompt(e: HookEvent) -> bool {
 }
 
 test "run_agent: UserPromptSubmit hook returning false blocks prompt processing" {
-	provide { ScriptedProvider([StubTurn { text: "done", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+	provide { ScriptedProvider([StubTurn { text: "done", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
 		let empty_handles: Vec<McpToolHandle> = []
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-hook-uprompt-${id}"
@@ -118,7 +118,7 @@ priv fn check_stop(e: HookEvent) -> bool {
 }
 
 test "run_agent: Stop hook fires at end" {
-	provide { ScriptedProvider([StubTurn { text: "done", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+	provide { ScriptedProvider([StubTurn { text: "done", calls: [], stop_reason: "end_turn" }]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
 		let empty_handles: Vec<McpToolHandle> = []
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-hook-stop-${id}"
@@ -142,7 +142,7 @@ test "run_agent: PostToolUse hook fires with tool output" {
 	provide { ScriptedProvider([
 		StubTurn { text: "", calls: [ToolCall { id: "c1", name: "bash", input: "{\"command\":\"echo done\"}" }], stop_reason: "tool_use" },
 		StubTurn { text: "all done", calls: [], stop_reason: "end_turn" },
-	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
 		let empty_handles: Vec<McpToolHandle> = []
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-hook-post-${id}"

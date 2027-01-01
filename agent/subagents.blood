@@ -1,6 +1,6 @@
 namespace agent
 
-priv fn run_subagent_job(prompt: str, model: str, system: str, on_event: |LlmEvent| -> bool) -> str needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+priv fn run_subagent_job(prompt: str, model: str, system: str, on_event: |LlmEvent| -> bool) -> str needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let inner_req: TurnRequest = TurnRequest {
         model: model.clone(),
         system: system.clone(),
@@ -30,7 +30,7 @@ priv fn run_subagent_job(prompt: str, model: str, system: str, on_event: |LlmEve
     summary
 }
 
-pub fn run_subagent(prompt: str, model: str, system: str, on_event: |LlmEvent| -> bool) -> str needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+pub fn run_subagent(prompt: str, model: str, system: str, on_event: |LlmEvent| -> bool) -> str needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let result: std.Result<str, ProviderError> = scope(max_concurrency = 1u64) {
         let t = fork { run_subagent_job(prompt, model, system, on_event)? }
         std.tasks.Task.join(move t)

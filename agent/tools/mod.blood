@@ -34,6 +34,7 @@ pub fn tool_specs(handles: Vec<McpToolHandle>) -> Vec<ToolSpec> {
     specs.push(ToolSpec { name: "ls", description: "List directory entries.", schema: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[]}" })
     specs.push(ToolSpec { name: "todowrite", description: "Manage a todo list (add/done/list).", schema: "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"},\"id\":{\"type\":\"integer\"},\"path\":{\"type\":\"string\"}},\"required\":[\"action\"]}" })
     specs.push(ToolSpec { name: "webfetch", description: "Fetch a URL and return its text content (HTML stripped).", schema: "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}" })
+    specs.push(ToolSpec { name: "web_search", description: "Search the web via RivalSearch MCP (primary) or Jina/Exa REST (fallback). Returns title, URL, snippet, and score.", schema: "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"},\"max_results\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":25},\"backend\":{\"type\":\"string\",\"enum\":[\"rival\",\"jina\",\"exa\"]}},\"required\":[\"query\"]}" })
     specs.push(ToolSpec { name: "task", description: "Launch a subagent with its own history and tool subset (no recursive task).", schema: "{\"type\":\"object\",\"properties\":{\"prompt\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"system\":{\"type\":\"string\"}},\"required\":[\"prompt\"]}" })
     let mcp_specs: Vec<ToolSpec> = mcp_tool_specs(handles)
     for s in mcp_specs { specs.push(s.clone()) }
@@ -57,6 +58,7 @@ pub fn tool_specs_subagent() -> Vec<ToolSpec> {
     specs.push(ToolSpec { name: "ls", description: "List directory entries.", schema: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[]}" })
     specs.push(ToolSpec { name: "todowrite", description: "Manage a todo list (add/done/list).", schema: "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"},\"id\":{\"type\":\"integer\"},\"path\":{\"type\":\"string\"}},\"required\":[\"action\"]}" })
     specs.push(ToolSpec { name: "webfetch", description: "Fetch a URL and return its text content (HTML stripped).", schema: "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}" })
+    specs.push(ToolSpec { name: "web_search", description: "Search the web via RivalSearch MCP (primary) or Jina/Exa REST (fallback). Returns title, URL, snippet, and score.", schema: "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"},\"max_results\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":25},\"backend\":{\"type\":\"string\",\"enum\":[\"rival\",\"jina\",\"exa\"]}},\"required\":[\"query\"]}" })
     specs
 }
 
@@ -66,7 +68,7 @@ priv fn drop_pool(move pool: agent.McpPool) needs { std.sys.Process } {
     }
 }
 
-pub fn execute_tool(name: str, input: str, move mcp_pool: agent.McpPool, mode: agent.PermissionMode, on_ask: |str, str| -> agent.PermissionMenuChoice) -> (str, agent.McpPool) needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
+pub fn execute_tool(name: str, input: str, move mcp_pool: agent.McpPool, mode: agent.PermissionMode, on_ask: |str, str| -> agent.PermissionMenuChoice) -> (str, agent.McpPool) needs { std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks, Provider } fails { ToolError } {
     let perm_cfg: PermissionConfig = PermissionConfig {}
     match gate_tool(name, input, perm_cfg, mode) {
         agent.Decision.Allow => {}
@@ -83,6 +85,9 @@ pub fn execute_tool(name: str, input: str, move mcp_pool: agent.McpPool, mode: a
     }
     if name.starts_with("mcp__") {
         return mcp_call(move mcp_pool, name, input)?
+    }
+    if name == "web_search" {
+        return tool_websearch(input, move mcp_pool)?
     }
     if name != "bash" && name != "read" && name != "write" && name != "edit" && name != "glob" && name != "grep" && name != "ls" && name != "todowrite" && name != "webfetch" && name != "task" {
         drop_pool(move mcp_pool)

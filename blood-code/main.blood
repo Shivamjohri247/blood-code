@@ -120,7 +120,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     model: resolved.model.clone(),
                     base_url: resolved.base_url.clone(),
                 }
-                provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
+                provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
                     let _o: agent.LoopOutcome = try { agent.run_agent_pool(req, cfg, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true }, |_: agent.HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move mcp_pool)? } catch {
                         agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
                         agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
@@ -136,7 +136,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     base_url: resolved.base_url.clone(),
                     referer: resolved.referer.clone(),
                 }
-                provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
+                provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live } {
                     let _o: agent.LoopOutcome = try { agent.run_agent_pool(req, cfg, |ev| match render_event(ev) { .Some(t) => { try { std.sys.Stdio.write_out(t)? } catch { _ => () }; true }, .None => true }, |_: agent.HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move mcp_pool)? } catch {
                         agent.ProviderError.NoKey { provider } => { std.sys.Stdio.eprintln("missing API key for $provider"); return 1u8 }
                         agent.ProviderError.Transport { detail } => { std.sys.Stdio.eprintln(detail); return 1u8 }
@@ -155,7 +155,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     model: resolved.model.clone(),
                     base_url: resolved.base_url.clone(),
                 }
-                provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
+                provide { agent.Anthropic(acfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
                     let status = run_tui(req, cfg, mcp_handles, session_mode.clone(), session_git_branch.clone(), session_worktree.clone(), session_name.clone(), session_id.clone(), session_dir.clone(), cwd.clone())
                     if status == 0u8 { 0u8 } else { 1u8 }
                 }
@@ -167,7 +167,7 @@ pub fn main() -> u8 needs { std.sys.Host, std.sys.Fs, std.sys.Stdio, std.sys.Env
                     base_url: resolved.base_url.clone(),
                     referer: resolved.referer.clone(),
                 }
-                provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
+                provide { agent.OpenAi(ocfg), tls.Unaudited, std.sys.TlsRoots.Live, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
                     let status = run_tui(req, cfg, mcp_handles, session_mode.clone(), session_git_branch.clone(), session_worktree.clone(), session_name.clone(), session_id.clone(), session_dir.clone(), cwd.clone())
                     if status == 0u8 { 0u8 } else { 1u8 }
                 }

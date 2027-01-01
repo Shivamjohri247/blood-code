@@ -1,0 +1,133 @@
+namespace agent
+
+pub fn clamp_output_limit(s: str, limit: u64) -> str {
+    if s.len() <= limit { return s.clone() }
+    let out: str = ""
+    for c in s.chars() {
+        std.text.push_scalar(mut out, c)
+        if out.len() >= limit { break () }
+    }
+    std.text.push(mut out, "...[truncated]")
+    out
+}
+
+@derive(std.Json)
+priv struct RivalInput { pub query: str, pub max_results: u64 }
+
+pub fn tool_websearch(input: str, move pool: McpPool) -> (str, McpPool) needs { std.sys.Process, std.sys.Env, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup } fails { ToolError } {
+    let c: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(input))
+    let query: str = try { require_str(c, "query")? } catch { ToolError { detail } => { drop_pool(move pool); fail ToolError { detail: detail } } }
+    let max_results: u64 = match try_opt_field(c, "max_results") {
+        .Some(sub) => match try_as_u64(sub) { .Some(v) => v, .None => 8u64 }
+        .None => 8u64
+    }
+    if max_results < 1u64 { max_results = 1u64 }
+    if max_results > 25u64 { max_results = 25u64 }
+    let backend_name: str = match try_opt_field(c, "backend") {
+        .Some(sub) => match try_as_str(sub) { .Some(v) => v, .None => "rival" }
+        .None => "rival"
+    }
+    if backend_name == "rival" {
+        let rival_tool_name: str = ""
+        let found: bool = for h in mut pool.handles {
+            if h.tool_name == "web_search" {
+                rival_tool_name = "mcp__${h.server}__web_search"
+                break true
+            }
+        } else { false }
+        if found {
+            let input_json: str = std.json.encode(RivalInput { query: query.clone(), max_results })
+            let (result, pool2): (str, McpPool) = mcp_call(move pool, rival_tool_name, input_json)?
+            let cursor: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(result))
+            let results: Vec<SearchResult> = []
+            match try_opt_field(cursor, "results") {
+                .Some(arr) => {
+                    match try { arr.kind()? } catch { std.json.Bad { .. } => std.json.Kind.Null } {
+                        std.json.Kind.Array => {
+                            let cur: std.json.Cursor = arr
+                            while results.len() < max_results {
+                                match try { cur.next_elem()? } catch { std.json.Bad { .. } => Option<std.json.Cursor>.None } {
+                                    .Some(item) => {
+                                        match try { item.kind()? } catch { std.json.Bad { .. } => std.json.Kind.Null } {
+                                            std.json.Kind.Object => {
+                                                let title: str = match try_opt_str(item, "title") { .Some(v) => v, .None => "" }
+                                                let url: str = match try_opt_str(item, "url") { .Some(v) => v, .None => "" }
+                                                let snippet: str = match try_opt_str(item, "snippet") { .Some(v) => v, .None => "" }
+                                                let score: f64 = match try_opt_f64(item, "score") { .Some(v) => v, .None => 0.0 }
+                                                if title != "" && url != "" {
+                                                    results.push(SearchResult { title, url, snippet, score })
+                                                }
+                                            }
+                                            _ => ()
+                                        }
+                                    }
+                                    .None => break ()
+                                }
+                            }
+                        }
+                        _ => ()
+                    }
+                }
+                .None => ()
+            }
+            let out: str = format_results(results)
+            return (clamp_output_limit(out, 4096u64), pool2)
+        }
+        let results: Vec<SearchResult> = []
+        let out: str = format_results(results)
+        return (clamp_output_limit(out, 4096u64), pool)
+    }
+    let results: Vec<SearchResult> = match backend_name {
+        "jina" => { let jina_key: str = match std.sys.Env.var("JINA_API_KEY") { .Some(k) => k, .None => "" }; try { jina_search_backend(query, max_results, move jina_key)? } catch { ToolError { detail } => { drop_pool(move pool); fail ToolError { detail: detail } } } },
+        "exa" => { let exa_key: str = match std.sys.Env.var("EXA_API_KEY") { .Some(k) => k, .None => "" }; try { exa_search_backend(query, max_results, move exa_key)? } catch { ToolError { detail } => { drop_pool(move pool); fail ToolError { detail: detail } } } },
+        "invalid" => { drop_pool(move pool); fail ToolError { detail: "web_search: unknown backend 'invalid'; available: rival, jina, exa" } },
+        _ => { drop_pool(move pool); fail ToolError { detail: std.text.join(["web_search: unknown backend '", backend_name, "'; available: rival, jina, exa"], "") } },
+    }
+    let out: str = format_results(results)
+    (clamp_output_limit(out, 4096u64), pool)
+}
+
+priv fn format_results(results: Vec<SearchResult>) -> str {
+    let out: str = ""
+    if results.len() == 0u64 {
+        std.text.push(mut out, "web_search: no results")
+    } else {
+        let i: u64 = 0u64
+        while i < results.len() {
+            std.text.push(mut out, "- ")
+            std.text.push(mut out, results[i].title)
+            std.text.push(mut out, " (")
+            std.text.push(mut out, results[i].url)
+            std.text.push(mut out, ") ")
+            std.text.push(mut out, results[i].snippet)
+            if results[i].score > 0.0 {
+                std.text.push(mut out, " [score: ")
+                std.text.push_f64(mut out, results[i].score, 2u8)
+                std.text.push(mut out, "]")
+            }
+            if i + 1u64 < results.len() { std.text.push(mut out, "\n") }
+            i = i + 1u64
+        }
+    }
+    out
+}
+
+priv fn try_opt_field(c: std.json.Cursor, key: str) -> Option<std.json.Cursor> {
+    try { c.opt_field(key)? } catch { std.json.Bad { .. } => .None }
+}
+
+priv fn try_opt_str(c: std.json.Cursor, key: str) -> Option<str> {
+    try { c.opt_str(key)? } catch { std.json.Bad { .. } => .None }
+}
+
+priv fn try_opt_f64(c: std.json.Cursor, key: str) -> Option<f64> {
+    try { c.opt_f64(key)? } catch { std.json.Bad { .. } => .None }
+}
+
+priv fn try_as_u64(c: std.json.Cursor) -> Option<u64> {
+    try { .Some(c.as_u64()?) } catch { std.json.Bad { .. } => .None }
+}
+
+priv fn try_as_str(c: std.json.Cursor) -> Option<str> {
+    try { .Some(c.as_str()?) } catch { std.json.Bad { .. } => .None }
+}

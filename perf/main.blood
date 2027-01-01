@@ -17,7 +17,7 @@ pub fn main() -> u8 needs { std.sys.Host } {
     }
     script.push(agent.StubTurn { text: "done", calls: [], stop_reason: "end_turn" })
 
-    provide { agent.ScriptedProvider(script), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+    provide { agent.ScriptedProvider(script), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
         let req: agent.TurnRequest = agent.TurnRequest {
             model: "test", system: "", messages: [agent.Msg.User { text: "run 50 tools" }],
             tools: agent.tool_specs([]), session_id: "perf_heavy", session_dir: "/tmp/perf_heavy", cwd: ".", permission_mode: "auto", effort: ""

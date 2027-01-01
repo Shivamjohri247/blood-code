@@ -17,8 +17,8 @@ pub fn rival_search_backend(query: str, max_results: u64) -> Vec<SearchResult> f
     fail ToolError { detail: "RivalSearchMcpBackend: use mcp__<server>__web_search MCP tool directly" }
 }
 
-pub fn jina_search_backend(query: str, max_results: u64) -> Vec<SearchResult> needs { std.sys.Env, http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } fails { ToolError } {
-    let api_key: str = match std.sys.Env.var("JINA_API_KEY") { .Some(k) => k, .None => fail ToolError { detail: "web_search: no API key for backend jina (set JINA_API_KEY)" } }
+pub fn jina_search_backend(query: str, max_results: u64, move api_key: str) -> Vec<SearchResult> needs { http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } fails { ToolError } {
+    if api_key == "" { fail ToolError { detail: "web_search: no API key for backend jina (set JINA_API_KEY)" } }
     let encoded: str = ""
     std.enc.push_percent(mut encoded, query, std.enc.PercentSet.Component)
     let url: str = std.text.join(["https://s.jina.ai/search?q=", encoded, "&limit=", std.text.show(max_results)], "")
@@ -60,8 +60,8 @@ pub fn jina_search_backend(query: str, max_results: u64) -> Vec<SearchResult> ne
     results
 }
 
-pub fn exa_search_backend(query: str, max_results: u64) -> Vec<SearchResult> needs { std.sys.Env, http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } fails { ToolError } {
-    let api_key: str = match std.sys.Env.var("EXA_API_KEY") { .Some(k) => k, .None => fail ToolError { detail: "web_search: no API key for backend exa (set EXA_API_KEY)" } }
+pub fn exa_search_backend(query: str, max_results: u64, move api_key: str) -> Vec<SearchResult> needs { http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } fails { ToolError } {
+    if api_key == "" { fail ToolError { detail: "web_search: no API key for backend exa (set EXA_API_KEY)" } }
     let req_body: str = std.json.encode(ExaInput { query: query.clone(), num_results: max_results })
     let req: http.ClientRequest = http.ClientRequest.post("https://api.exa.ai/search")
     req = try { req.with_header("Authorization", std.text.join(["Bearer ", api_key], ""))? } catch { _ => fail ToolError { detail: "web_search: failed to set auth header" } }

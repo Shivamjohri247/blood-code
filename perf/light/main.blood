@@ -3,7 +3,7 @@ namespace light
 pub fn main() -> u8 needs { std.sys.Host } {
     provide { agent.ScriptedProvider([
         agent.StubTurn { text: "done", calls: [], stop_reason: "end_turn" },
-    ]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+    ]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
         let req: agent.TurnRequest = agent.TurnRequest {
             model: "test", system: "", messages: [agent.Msg.User { text: "run 1 turn" }],
             tools: agent.tool_specs([]), session_id: "perf_light", session_dir: "/tmp/perf_light", cwd: ".", permission_mode: "auto", effort: ""

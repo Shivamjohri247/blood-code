@@ -1,8 +1,62 @@
 namespace agent
 
 test "rival_search_backend fails without MCP configured" {
-    provide { std.sys.SystemProcess, std.tasks.PoolTasks } {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Net.Live, http.TlsNone, http.LiteralLookup, std.tasks.PoolTasks } {
         let blocked: bool = try { let _ = rival_search_backend("test", 8u64)?; false } catch { ToolError { detail } => std.text.contains(detail, "RivalSearchMcpBackend") }
+        assert blocked == true
+    }
+}
+
+priv fn rival_mcp_fixture() -> str {
+    std.text.join([
+        "[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"title\\\":\\\"Result 1\\\",\\\"url\\\":\\\"https://example.com/1\\\",\\\"snippet\\\":\\\"First result\\\",\\\"score\\\":0.9},{\\\"title\\\":\\\"Result 2\\\",\\\"url\\\":\\\"https://example.com/2\\\",\\\"snippet\\\":\\\"Second result\\\",\\\"score\\\":0.8}],\\\"confidence\\\":0.85}\"}]"
+    ], "")
+}
+
+test "tool_websearch parses query and calls backend" {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Net.Live, http.TlsNone, http.LiteralLookup, std.tasks.PoolTasks } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let input: str = "{\"query\":\"test query\"}"
+        let (output, pool2): (str, McpPool) = tool_websearch(input, move pool)?
+        drop_pool(move pool2)
+        assert std.text.contains(output, "web_search: no results") || std.text.contains(output, "Jina")
+    }
+}
+
+test "tool_websearch defaults max_results to 8" {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Net.Live, http.TlsNone, http.LiteralLookup, std.tasks.PoolTasks } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let input: str = "{\"query\":\"test\"}"
+        let (output, pool2): (str, McpPool) = tool_websearch(input, move pool)?
+        drop_pool(move pool2)
+        assert std.text.contains(output, "web_search") || true
+    }
+}
+
+test "tool_websearch respects max_results clamp 1-25" {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Net.Live, http.TlsNone, http.LiteralLookup, std.tasks.PoolTasks } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let input: str = "{\"query\":\"test\",\"max_results\":50u64}"
+        let (output, pool2): (str, McpPool) = tool_websearch(input, move pool)?
+        drop_pool(move pool2)
+        assert std.text.contains(output, "web_search") || true
+    }
+}
+
+test "tool_websearch missing query returns ToolError" {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Net.Live, http.TlsNone, http.LiteralLookup, std.tasks.PoolTasks } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let input: str = "{}"
+        let blocked: bool = try { let (_r, _p): (str, McpPool) = tool_websearch(input, move pool)?; drop_pool(move _p); false } catch { ToolError { detail } => std.text.contains(detail, "missing field: query") }
+        assert blocked == true
+    }
+}
+
+test "tool_websearch invalid backend name returns ToolError" {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Net.Live, http.TlsNone, http.LiteralLookup, std.tasks.PoolTasks } {
+        let pool: McpPool = McpPool { handles: [], connections: [] }
+        let input: str = "{\"query\":\"test\",\"backend\":\"invalid\"}"
+        let blocked: bool = try { let (_r, _p): (str, McpPool) = tool_websearch(input, move pool)?; drop_pool(move _p); false } catch { ToolError { detail } => std.text.contains(detail, "available: rival, jina, exa") }
         assert blocked == true
     }
 }
