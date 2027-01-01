@@ -46,7 +46,7 @@ test "execute_tool dispatches web_search correctly" {
         let pool: McpPool = McpPool { handles: [], connections: [] }
         let (result, back): (str, McpPool) = execute_tool("web_search", "{\"query\":\"test\"}", move pool, PermissionMode.Auto, |_: str, _: str| -> PermissionMenuChoice { PermissionMenuChoice.Yes })?
         drop_pool(move back)
-        assert std.text.contains(result, "web_search: no results") || std.text.contains(result, "Jina") || true
+        assert std.text.contains(result, "web_search: no results")
     }
 }
 

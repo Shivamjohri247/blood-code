@@ -29,6 +29,39 @@ test "clamp_output_limit truncates long strings and marks them" {
     assert out.len() == 4096u64
 }
 
+test "clamp_output_limit tiny limit does not underflow" {
+    let out: str = clamp_output_limit("abcdefghij", 5u64)
+    assert out.len() <= 5u64
+    assert out != ""
+}
+
+test "is_safe_url rejects private and loopback hosts" {
+    assert is_safe_url("http://127.0.0.1/") == false
+    assert is_safe_url("http://10.0.0.1/") == false
+    assert is_safe_url("http://172.16.0.1/") == false
+    assert is_safe_url("http://172.31.255.255/") == false
+    assert is_safe_url("http://192.168.1.1/") == false
+    assert is_safe_url("http://169.254.169.254/") == false
+    assert is_safe_url("http://[::1]/") == false
+    assert is_safe_url("http://[fe80::1]/") == false
+    assert is_safe_url("http://localhost/") == false
+    assert is_safe_url("file:///etc/passwd") == false
+    assert is_safe_url("ftp://example.com/") == false
+}
+
+test "is_safe_url accepts public http and https hosts" {
+    assert is_safe_url("https://example.com/") == true
+    assert is_safe_url("http://example.com/") == true
+}
+
+test "tool_webfetch rejects private URL" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.sys.Dns.Live, std.tasks.PoolTasks } {
+        let input: str = "{\"url\":\"http://127.0.0.1/\"}"
+        let blocked: bool = try { let _o: str = tool_webfetch(input)?; false } catch { ToolError { detail } => std.text.contains(detail, "blocked unsafe URL") }
+        assert blocked == true
+    }
+}
+
 test "tool_webfetch defaults max_bytes to 4096 when absent" {
     provide { std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.sys.Dns.Live, std.tasks.PoolTasks } {
         let input: str = "{\"url\":\"https://example.com\"}"

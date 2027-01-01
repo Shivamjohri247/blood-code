@@ -15,6 +15,7 @@ pub enum AgentCmd {
     Stop,
     SetModel { model: str },
     SpawnSubagent { prompt: str, model: str, system: str },
+    AttachImage { path: str },
 }
 
 @derive(std.Copy, std.Eq)
@@ -231,6 +232,15 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
                         let _ = waker.wake()
                     }
                     AgentCmd.Stop => { break () }
+                    AgentCmd.AttachImage { path } => {
+                        let bytes: Vec<u8> = try { std.sys.Fs.read(path)? } catch { _ => { let msg = std.text.join(["attach: failed to read ", path], ""); history.push(agent.Msg.User { text: msg }); let _ = waker.wake(); continue () } }
+                        let b64: str = std.enc.base64_str(bytes, std.enc.Base64.Standard)
+                        let mime: str = match std.mime.from_path(path) { .Some(m) => m, .None => "application/octet-stream" }
+                        history.push(agent.Msg.Image { mime, base64: b64 })
+                        let content: str = std.text.join(["[attached image: ", path, "]"], "")
+                        history.push(agent.Msg.User { text: content })
+                        let _ = waker.wake()
+                    }
                 }
             }
             let _ = std.sync.Channel.try_send(inbox, TuiMsg.Quit)
@@ -1001,6 +1011,15 @@ fn handle_slash_action(mut s: TuiState, action: SlashAction, agent_cmd: std.sync
             } else {
                 let msg = "Usage: /task <prompt> [model] [system]"
                 s.messages.push(Message { role: .System, content: msg, is_streaming: false })
+            }
+        }
+        SlashAction.Attach { path } => {
+            let path_owned = path.clone()
+            if path_owned == "" {
+                let msg = "Usage: /attach <path>"
+                s.messages.push(Message { role: .System, content: msg, is_streaming: false })
+            } else {
+                let _ = std.sync.Channel.try_send(agent_cmd, AgentCmd.AttachImage { path: path_owned.clone() })
             }
         }
         SlashAction.Quit => {

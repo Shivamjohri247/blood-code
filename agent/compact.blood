@@ -9,7 +9,7 @@ pub fn history_chars(history: Vec<Msg>) -> u64 {
             Msg.User { text } => total = total + text.len()
             Msg.Assistant { text, .. } => total = total + text.len()
             Msg.ToolResult { content, .. } => total = total + content.len()
-            Msg.Image { data, .. } => total = total + data.len()
+            Msg.Image { base64, .. } => total = total + base64.len()
         }
     }
     total

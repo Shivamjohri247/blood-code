@@ -1,5 +1,32 @@
 namespace agent
 
+pub fn is_safe_url(url: str) -> bool {
+    let u: std.url.Url = try { std.url.parse(url)? } catch { std.Malformed { .. } => return false };
+    let scheme: str = u.scheme;
+    if scheme != "http" && scheme != "https" { return false }
+    let host: str = u.host;
+    if host == "" { return false }
+    let ip_host: str = if host.starts_with("[") && host.ends_with("]") { host[1..host.len() - 1u64].clone() } else { host.clone() }
+    match try { std.sys.IpAddr.parse(ip_host)? } catch { std.Malformed { .. } => std.sys.IpAddr.V4(std.sys.Ipv4Addr.UNSPECIFIED) } {
+        std.sys.IpAddr.V4(v4) => {
+            let o: [u8; 4] = std.sys.Ipv4Addr.octets(v4);
+            if o[0] == 127u8 { return false }
+            if o[0] == 169u8 && o[1] == 254u8 { return false }
+            if o[0] == 10u8 { return false }
+            if o[0] == 172u8 && o[1] >= 16u8 && o[1] <= 31u8 { return false }
+            if o[0] == 192u8 && o[1] == 168u8 { return false }
+        }
+        std.sys.IpAddr.V6(v6) => {
+            if v6 == std.sys.Ipv6Addr.LOCALHOST { return false }
+            let o: [u8; 16] = std.sys.Ipv6Addr.octets(v6);
+            if o[0] == 0xfeu8 && (o[1] & 0xc0u8) == 0x80u8 { return false }
+            if (o[0] & 0xfeu8) == 0xfcu8 { return false }
+        }
+    }
+    if std.text.eq_ignore_ascii_case(host, "localhost") { return false }
+    true
+}
+
 pub fn strip_tags(src: str) -> str {
     let out: str = ""
     let in_tag: bool = false
@@ -36,15 +63,18 @@ pub fn tool_webfetch(input: str) -> str needs { std.sys.Net, std.sys.Poll, std.s
     }
     if max_bytes < 1u64 { max_bytes = 1u64 }
     if max_bytes > 1000000u64 { max_bytes = 1000000u64 }
+    let safe: bool = is_safe_url(url)
     let text: str = try {
+        if !safe { fail ToolError { detail: std.text.join(["webfetch: blocked unsafe URL '", url.clone(), "'"], "") } }
         let jina_url: str = std.text.join(["https://r.jina.ai/", url.clone()], "")
         let req: http.ClientRequest = http.ClientRequest.get(jina_url)
         let body: str = http.get_text(req, http.StreamConfig.default())?
         body
     } catch {
         _ => {
+            if !safe { fail ToolError { detail: std.text.join(["webfetch: blocked unsafe URL '", url.clone(), "'"], "") } }
             let req: http.ClientRequest = http.ClientRequest.get(url)
-            let body: str = try { http.get_text(req, http.StreamConfig.default())? } catch { _ => fail ToolError { detail: "webfetch: failed to fetch '$url'" } }
+            let body: str = try { http.get_text(req, http.StreamConfig.default())? } catch { _ => fail ToolError { detail: std.text.join(["webfetch: failed to fetch '", url, "'"], "") } }
             strip_tags(body)
         }
     }

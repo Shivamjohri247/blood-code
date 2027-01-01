@@ -3,12 +3,14 @@ namespace agent
 pub fn clamp_output_limit(s: str, limit: u64) -> str {
     if s.len() <= limit { return s.clone() }
     let marker: str = "...[truncated]"
-    let max_chars: u64 = limit - marker.len()
+    let marker_len: u64 = marker.len()
+    let max_chars: u64 = if limit >= marker_len { limit - marker_len } else { 0u64 }
     let out: str = ""
     for c in s.chars() {
         std.text.push_scalar(mut out, c)
         if out.len() >= max_chars { break () }
     }
+    if max_chars == 0u64 { return out }
     std.text.push(mut out, marker)
     out
 }
