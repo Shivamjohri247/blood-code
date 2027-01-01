@@ -1,0 +1,8 @@
+namespace agent
+
+test "rival_search_backend fails without MCP configured" {
+    provide { std.sys.SystemProcess, std.tasks.PoolTasks } {
+        let blocked: bool = try { let _ = rival_search_backend("test", 8u64)?; false } catch { ToolError { detail } => std.text.contains(detail, "RivalSearchMcpBackend") }
+        assert blocked == true
+    }
+}

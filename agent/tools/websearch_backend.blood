@@ -1,0 +1,103 @@
+namespace agent
+
+pub struct SearchResult {
+    pub title: str
+    pub url: str
+    pub snippet: str
+    pub score: f64
+}
+
+@derive(std.Copy)
+pub struct RivalSearchMcpBackend {}
+
+@derive(std.Json)
+priv struct ExaInput { pub query: str, pub num_results: u64 }
+
+pub fn rival_search_backend(query: str, max_results: u64) -> Vec<SearchResult> fails { ToolError } {
+    fail ToolError { detail: "RivalSearchMcpBackend: use mcp__<server>__web_search MCP tool directly" }
+}
+
+pub fn jina_search_backend(query: str, max_results: u64) -> Vec<SearchResult> needs { std.sys.Env, http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } fails { ToolError } {
+    let api_key: str = match std.sys.Env.var("JINA_API_KEY") { .Some(k) => k, .None => fail ToolError { detail: "web_search: no API key for backend jina (set JINA_API_KEY)" } }
+    let encoded: str = ""
+    std.enc.push_percent(mut encoded, query, std.enc.PercentSet.Component)
+    let url: str = std.text.join(["https://s.jina.ai/search?q=", encoded, "&limit=", std.text.show(max_results)], "")
+    let req: http.ClientRequest = http.ClientRequest.get(url)
+    req = try { req.with_header("Authorization", std.text.join(["Bearer ", api_key], ""))? } catch { _ => fail ToolError { detail: "web_search: failed to set auth header" } }
+    req = try { req.with_header("Accept", "application/json")? } catch { _ => fail ToolError { detail: "web_search: failed to set accept header" } }
+    let body: str = try { http.get_text(req, http.StreamConfig.default())? } catch { _ => fail ToolError { detail: "web_search: jina request failed" } }
+    let cursor: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(body))
+    let results: Vec<SearchResult> = []
+    match try { cursor.opt_field("data")? } catch { std.json.Bad { .. } => Option<std.json.Cursor>.None } {
+        .Some(arr) => {
+            match try { arr.kind()? } catch { std.json.Bad { .. } => std.json.Kind.Null } {
+                std.json.Kind.Array => {
+                    let cur: std.json.Cursor = arr
+                    while results.len() < max_results {
+                        match try { cur.next_elem()? } catch { std.json.Bad { .. } => Option<std.json.Cursor>.None } {
+                            .Some(item) => {
+                                match try { item.kind()? } catch { std.json.Bad { .. } => std.json.Kind.Null } {
+                                    std.json.Kind.Object => {
+                                        let title: str = match try { item.opt_str("title")? } catch { std.json.Bad { .. } => Option<str>.None } { .Some(v) => v, .None => "" }
+                                        let url: str = match try { item.opt_str("url")? } catch { std.json.Bad { .. } => Option<str>.None } { .Some(v) => v, .None => "" }
+                                        let snippet: str = match try { item.opt_str("description")? } catch { std.json.Bad { .. } => Option<str>.None } { .Some(v) => v, .None => "" }
+                                        if title != "" && url != "" {
+                                            results.push(SearchResult { title, url, snippet, score: 0.0 })
+                                        }
+                                    }
+                                    _ => ()
+                                }
+                            }
+                            .None => break ()
+                        }
+                    }
+                }
+                _ => ()
+            }
+        }
+        .None => ()
+    }
+    results
+}
+
+pub fn exa_search_backend(query: str, max_results: u64) -> Vec<SearchResult> needs { std.sys.Env, http.Tls, std.sys.Net, std.sys.Poll, std.sys.Clock, http.HostLookup } fails { ToolError } {
+    let api_key: str = match std.sys.Env.var("EXA_API_KEY") { .Some(k) => k, .None => fail ToolError { detail: "web_search: no API key for backend exa (set EXA_API_KEY)" } }
+    let req_body: str = std.json.encode(ExaInput { query: query.clone(), num_results: max_results })
+    let req: http.ClientRequest = http.ClientRequest.post("https://api.exa.ai/search")
+    req = try { req.with_header("Authorization", std.text.join(["Bearer ", api_key], ""))? } catch { _ => fail ToolError { detail: "web_search: failed to set auth header" } }
+    req = try { req.with_header("Content-Type", "application/json")? } catch { _ => fail ToolError { detail: "web_search: failed to set content-type header" } }
+    req = req.with_json_body(req_body)
+    let body: str = try { http.get_text(req, http.StreamConfig.default())? } catch { _ => fail ToolError { detail: "web_search: exa request failed" } }
+    let cursor: std.json.Cursor = std.json.Cursor.new(std.bytes.of_str(body))
+    let results: Vec<SearchResult> = []
+    match try { cursor.opt_field("results")? } catch { std.json.Bad { .. } => Option<std.json.Cursor>.None } {
+        .Some(arr) => {
+            match try { arr.kind()? } catch { std.json.Bad { .. } => std.json.Kind.Null } {
+                std.json.Kind.Array => {
+                    let cur: std.json.Cursor = arr
+                    while results.len() < max_results {
+                        match try { cur.next_elem()? } catch { std.json.Bad { .. } => Option<std.json.Cursor>.None } {
+                            .Some(item) => {
+                                match try { item.kind()? } catch { std.json.Bad { .. } => std.json.Kind.Null } {
+                                    std.json.Kind.Object => {
+                                        let title: str = match try { item.opt_str("title")? } catch { std.json.Bad { .. } => Option<str>.None } { .Some(v) => v, .None => "" }
+                                        let url: str = match try { item.opt_str("url")? } catch { std.json.Bad { .. } => Option<str>.None } { .Some(v) => v, .None => "" }
+                                        let snippet: str = match try { item.opt_str("text")? } catch { std.json.Bad { .. } => Option<str>.None } { .Some(v) => v, .None => "" }
+                                        if title != "" && url != "" {
+                                            results.push(SearchResult { title, url, snippet, score: 0.0 })
+                                        }
+                                    }
+                                    _ => ()
+                                }
+                            }
+                            .None => break ()
+                        }
+                    }
+                }
+                _ => ()
+            }
+        }
+        .None => ()
+    }
+    results
+}
