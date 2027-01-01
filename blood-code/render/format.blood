@@ -25,31 +25,89 @@ pub struct FormatStyle {
     pub bg_green: str
 }
 
-pub fn default_style() -> FormatStyle {
-    FormatStyle {
-        reset: "\u{1b}[0m"
-        bold: "\u{1b}[1m"
-        dim: "\u{1b}[2m"
-        italic: "\u{1b}[3m"
-        underline: "\u{1b}[4m"
-        red: "\u{1b}[31m"
-        green: "\u{1b}[32m"
-        yellow: "\u{1b}[33m"
-        blue: "\u{1b}[34m"
-        magenta: "\u{1b}[35m"
-        cyan: "\u{1b}[36m"
-        white: "\u{1b}[37m"
-        bright_black: "\u{1b}[90m"
-        bright_red: "\u{1b}[91m"
-        bright_green: "\u{1b}[92m"
-        bright_yellow: "\u{1b}[93m"
-        bright_blue: "\u{1b}[94m"
-        bright_magenta: "\u{1b}[95m"
-        bright_cyan: "\u{1b}[96m"
-        bright_white: "\u{1b}[97m"
-        bg_red: "\u{1b}[41m"
-        bg_green: "\u{1b}[42m"
+pub fn color_fg_escape(c: terminal.Color) -> str {
+    match c {
+        terminal.Color.Default => ""
+        terminal.Color.Ansi { idx } => match idx {
+            0u8 => "\u{1b}[30m"
+            1u8 => "\u{1b}[31m"
+            2u8 => "\u{1b}[32m"
+            3u8 => "\u{1b}[33m"
+            4u8 => "\u{1b}[34m"
+            5u8 => "\u{1b}[35m"
+            6u8 => "\u{1b}[36m"
+            7u8 => "\u{1b}[37m"
+            8u8 => "\u{1b}[90m"
+            9u8 => "\u{1b}[91m"
+            10u8 => "\u{1b}[92m"
+            11u8 => "\u{1b}[93m"
+            12u8 => "\u{1b}[94m"
+            13u8 => "\u{1b}[95m"
+            14u8 => "\u{1b}[96m"
+            _ => "\u{1b}[97m"
+        }
+        terminal.Color.Palette { idx } => "\u{1b}[38;5;{idx}m"
+        terminal.Color.Rgb { r, g, b } => "\u{1b}[38;2;{r};{g};{b}m"
     }
+}
+
+pub fn color_bg_escape(c: terminal.Color) -> str {
+    match c {
+        terminal.Color.Default => ""
+        terminal.Color.Ansi { idx } => match idx {
+            0u8 => "\u{1b}[40m"
+            1u8 => "\u{1b}[41m"
+            2u8 => "\u{1b}[42m"
+            3u8 => "\u{1b}[43m"
+            4u8 => "\u{1b}[44m"
+            5u8 => "\u{1b}[45m"
+            6u8 => "\u{1b}[46m"
+            7u8 => "\u{1b}[47m"
+            8u8 => "\u{1b}[100m"
+            9u8 => "\u{1b}[101m"
+            10u8 => "\u{1b}[102m"
+            11u8 => "\u{1b}[103m"
+            12u8 => "\u{1b}[104m"
+            13u8 => "\u{1b}[105m"
+            14u8 => "\u{1b}[106m"
+            _ => "\u{1b}[107m"
+        }
+        terminal.Color.Palette { idx } => "\u{1b}[48;5;{idx}m"
+        terminal.Color.Rgb { r, g, b } => "\u{1b}[48;2;{r};{g};{b}m"
+    }
+}
+
+pub fn theme_style(theme: ui.tokens.Theme, depth: std.sys.ColorDepth) -> FormatStyle {
+    let t: tui.Theme = tui.Theme.from(theme, depth)
+    let mono: bool = depth == std.sys.ColorDepth.Mono
+    FormatStyle {
+        reset: if mono { "" } else { "\u{1b}[0m" }
+        bold: if mono { "" } else { "\u{1b}[1m" }
+        dim: if mono { "" } else { "\u{1b}[2m" }
+        italic: if mono { "" } else { "\u{1b}[3m" }
+        underline: if mono { "" } else { "\u{1b}[4m" }
+        red: if mono { "" } else { color_fg_escape(tui.to_term_style(t.danger.foreground, ui.tokens.PackedColor.default(), t.danger.attributes).fg) }
+        green: if mono { "" } else { color_fg_escape(tui.to_term_style(t.ok.foreground, ui.tokens.PackedColor.default(), t.ok.attributes).fg) }
+        yellow: if mono { "" } else { color_fg_escape(tui.to_term_style(t.warn.foreground, ui.tokens.PackedColor.default(), t.warn.attributes).fg) }
+        blue: if mono { "" } else { color_fg_escape(tui.to_term_style(t.link.foreground, ui.tokens.PackedColor.default(), t.link.attributes).fg) }
+        magenta: if mono { "" } else { color_fg_escape(tui.to_term_style(t.accent.foreground, ui.tokens.PackedColor.default(), t.accent.attributes).fg) }
+        cyan: if mono { "" } else { color_fg_escape(tui.to_term_style(t.accent.foreground, ui.tokens.PackedColor.default(), t.accent.attributes).fg) }
+        white: if mono { "" } else { color_fg_escape(tui.to_term_style(t.text.foreground, ui.tokens.PackedColor.default(), t.text.attributes).fg) }
+        bright_black: if mono { "" } else { color_fg_escape(tui.to_term_style(t.faint.foreground, ui.tokens.PackedColor.default(), t.faint.attributes).fg) }
+        bright_red: if mono { "" } else { color_fg_escape(tui.to_term_style(t.danger.foreground, ui.tokens.PackedColor.default(), t.danger.attributes).fg) }
+        bright_green: if mono { "" } else { color_fg_escape(tui.to_term_style(t.ok.foreground, ui.tokens.PackedColor.default(), t.ok.attributes).fg) }
+        bright_yellow: if mono { "" } else { color_fg_escape(tui.to_term_style(t.warn.foreground, ui.tokens.PackedColor.default(), t.warn.attributes).fg) }
+        bright_blue: if mono { "" } else { color_fg_escape(tui.to_term_style(t.link.foreground, ui.tokens.PackedColor.default(), t.link.attributes).fg) }
+        bright_magenta: if mono { "" } else { color_fg_escape(tui.to_term_style(t.accent.foreground, ui.tokens.PackedColor.default(), t.accent.attributes).fg) }
+        bright_cyan: if mono { "" } else { color_fg_escape(tui.to_term_style(t.accent.foreground, ui.tokens.PackedColor.default(), t.accent.attributes).fg) }
+        bright_white: if mono { "" } else { color_fg_escape(tui.to_term_style(t.text.foreground, ui.tokens.PackedColor.default(), t.text.attributes).fg) }
+        bg_red: if mono { "" } else { color_bg_escape(tui.to_term_style(t.danger.foreground, ui.tokens.PackedColor.default(), t.danger.attributes).fg) }
+        bg_green: if mono { "" } else { color_bg_escape(tui.to_term_style(t.ok.foreground, ui.tokens.PackedColor.default(), t.ok.attributes).fg) }
+    }
+}
+
+pub fn default_style() -> FormatStyle {
+    theme_style(ui.tokens.Theme.Dark, std.sys.ColorDepth.C16)
 }
 
 pub fn render_markdown(input: str) -> str {

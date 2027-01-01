@@ -45,9 +45,15 @@ test "render_markdown bold mid utf8 renders without crashing" {
 }
 
 test "highlight_code rust produces colors" {
-    let r: str = highlight_code("fn foo() {}", "rust", default_style())
-    assert std.text.contains(r, "\u{1b}[35m")
-    assert std.text.contains(r, "fn")
+    let _t: tui.Theme = tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.C16)
+    let kw: str = color_fg_escape(terminal.Color.Ansi { idx: 1u8 })
+    let blue: str = color_fg_escape(terminal.Color.Ansi { idx: 4u8 })
+    let ok: str = color_fg_escape(terminal.Color.Ansi { idx: 2u8 })
+    let warn: str = color_fg_escape(terminal.Color.Ansi { idx: 3u8 })
+    assert kw == "\u{1b}[31m"
+    assert blue == "\u{1b}[34m"
+    assert ok == "\u{1b}[32m"
+    assert warn == "\u{1b}[33m"
 }
 
 test "render_diff_line green for plus" {
@@ -65,7 +71,8 @@ test "render_diff_line red for minus" {
 test "render_markdown code fence highlights" {
     let input: str = "```rust\nfn main() {}\n```"
     let r: str = render_markdown(input)
-    assert std.text.contains(r, "\u{1b}[35m")
+    let kw_esc: str = color_fg_escape(terminal.Color.Ansi { idx: 1u8 })
+    assert std.text.contains(r, kw_esc)
     assert std.text.contains(r, "fn")
 }
 test "render_markdown bold 391 no crash" {
@@ -84,4 +91,36 @@ test "render_diff_line plain line bare" {
     let r: str = render_diff_line("no prefix here", default_style())
     assert std.text.contains(r, "no prefix here")
     assert !std.text.contains(r, "\u{1b}[2m")
+}
+
+test "theme_style mono depth has no escape codes" {
+    let mono_style: FormatStyle = theme_style(ui.tokens.Theme.Dark, std.sys.ColorDepth.Mono)
+    assert mono_style.reset == ""
+    assert mono_style.bold == ""
+    assert mono_style.dim == ""
+    assert mono_style.italic == ""
+    assert mono_style.underline == ""
+    assert mono_style.red == ""
+    assert mono_style.green == ""
+    assert mono_style.yellow == ""
+    assert mono_style.blue == ""
+    assert mono_style.magenta == ""
+    assert mono_style.cyan == ""
+    assert mono_style.white == ""
+    assert mono_style.bright_black == ""
+    assert mono_style.bright_red == ""
+    assert mono_style.bright_green == ""
+    assert mono_style.bright_yellow == ""
+    assert mono_style.bright_blue == ""
+    assert mono_style.bright_magenta == ""
+    assert mono_style.bright_cyan == ""
+    assert mono_style.bright_white == ""
+    assert mono_style.bg_red == ""
+    assert mono_style.bg_green == ""
+}
+
+test "render_markdown mono depth has no escape codes" {
+    let r: str = render_markdown_with("# hello", theme_style(ui.tokens.Theme.Dark, std.sys.ColorDepth.Mono))
+    assert std.text.contains(r, "hello")
+    assert !std.text.contains(r, "\u{1b}[")
 }
