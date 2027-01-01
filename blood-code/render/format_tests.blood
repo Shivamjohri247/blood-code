@@ -124,3 +124,30 @@ test "render_markdown mono depth has no escape codes" {
     assert std.text.contains(r, "hello")
     assert !std.text.contains(r, "\u{1b}[")
 }
+
+test "default_style carries dark theme c16 escapes" {
+    let s: FormatStyle = default_style()
+    assert s.reset == "\u{1b}[0m"
+    assert s.bold == "\u{1b}[1m"
+    assert s.dim == "\u{1b}[2m"
+    assert s.italic == "\u{1b}[3m"
+    assert s.underline == "\u{1b}[4m"
+    assert s.red == "\u{1b}[31m"
+    assert s.green == "\u{1b}[32m"
+    assert s.yellow == "\u{1b}[33m"
+    assert s.blue == "\u{1b}[34m"
+    assert s.magenta == "\u{1b}[31m"
+    assert s.cyan == "\u{1b}[31m"
+    assert s.white == ""
+    assert s.bright_black == ""
+    assert s.bright_red == "\u{1b}[31m"
+    assert s.bright_green == "\u{1b}[32m"
+    assert s.bright_yellow == "\u{1b}[33m"
+    assert s.bright_blue == "\u{1b}[34m"
+    assert s.bright_magenta == "\u{1b}[31m"
+    assert s.bright_cyan == "\u{1b}[31m"
+    assert s.bright_white == ""
+    assert s.bg_red == "\u{1b}[41m"
+    assert s.bg_green == "\u{1b}[42m"
+}
+
