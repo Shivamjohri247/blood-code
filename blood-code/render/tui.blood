@@ -41,8 +41,6 @@ pub struct TuiState {
     pub permission_pending: bool
     pub permission_tool_name: str
     pub permission_tool_input: str
-    pub permission_menu_visible: bool
-    pub permission_menu_selection: u64
     pub queued_messages: Vec<str>
     pub streaming_delta_count: u64
     pub scroll_offset: i64
@@ -131,8 +129,6 @@ pub fn run_tui(req: agent.TurnRequest, loop_cfg: agent.LoopConfig, mcp_handles: 
         permission_pending: false
         permission_tool_name: ""
         permission_tool_input: ""
-        permission_menu_visible: false
-        permission_menu_selection: 0u64
         queued_messages: []
         streaming_delta_count: 0u64
         scroll_offset: 0i64
@@ -330,51 +326,6 @@ fn draw_tui<Msg>(s: TuiState, mut v: tui.View<Msg>) {
                     }
                 }
             }
-            if s.permission_menu_visible {
-                let line_idx: i64 = msg_line_start
-                msg_line_start = msg_line_start + 1i64
-                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
-                    v.text("", tui.TextOptions {})
-                }
-                line_idx = msg_line_start
-                msg_line_start = msg_line_start + 1i64
-                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
-                    v.text("┌─ Permission Required ─────────────────────┐", tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
-                }
-                line_idx = msg_line_start
-                msg_line_start = msg_line_start + 1i64
-                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
-                    let tool_line = "│ Tool: "
-                    std.text.push(mut tool_line, s.permission_tool_name)
-                    v.text(tool_line, tui.TextOptions { foreground: text_fg })
-                }
-                line_idx = msg_line_start
-                msg_line_start = msg_line_start + 1i64
-                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
-                    v.text("│", tui.TextOptions {})
-                }
-                let opts: [str] = ["1. Yes", "2. Yes, don't ask again", "3. Yes, auto-allow this session", "4. No (+ comment)"]
-                let idx: u64 = 0u64
-                while idx < opts.len() {
-                    line_idx = msg_line_start
-                    msg_line_start = msg_line_start + 1i64
-                    if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
-                        let prefix = if idx == s.permission_menu_selection { "▸ " } else { "  " }
-                        let line = prefix.clone()
-                        std.text.push(mut line, opts[idx])
-                        let fg = if idx == s.permission_menu_selection { accent_fg } else { text_fg }
-                        let full_line = "│ "
-                        std.text.push(mut full_line, line)
-                        v.text(full_line, tui.TextOptions { foreground: fg })
-                    }
-                    idx = idx + 1u64
-                }
-                line_idx = msg_line_start
-                msg_line_start = msg_line_start + 1i64
-                if line_idx >= s.scroll_offset && line_idx < s.scroll_offset + viewport_h {
-                    v.text("└────────────────────────────────────────────┘", tui.TextOptions { foreground: accent_fg, attributes: accent_attrs })
-                }
-            }
             if s.overlay_menu_visible {
                 let line_idx: i64 = msg_line_start
                 msg_line_start = msg_line_start + 1i64
@@ -518,7 +469,7 @@ fn draw_tui<Msg>(s: TuiState, mut v: tui.View<Msg>) {
                 border: .None
                 placeholder_color: faint_fg
             })
-            let hint = if s.permission_menu_visible {
+            let hint = if s.overlay_menu_visible && s.overlay_menu_mode is OverlayMenuMode.Permission {
                 "1 yes  2 yes-no-ask  3 auto  4 no  ↑↓ select  Enter confirm"
             } else if s.follow_tail == false {
                 "↑↓ scroll  q detach  Enter send  Shift+Enter newline  /commands"
@@ -675,7 +626,7 @@ fn update_tui(mut s: TuiState, msg: TuiMsg, waker: terminal.Waker, agent_cmd: st
     }
 }
 
-fn handle_permission_key(mut s: TuiState, code: u32, tui_inbox: std.sync.Channel<TuiMsg>, perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice>) -> tui.Action needs { std.sys.Fs } {
+fn handle_permission_key(mut s: TuiState, code: u32, tui_inbox: std.sync.Channel<TuiMsg>, perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice>) -> tui.Action needs { std.sys.Fs, std.sys.Env } {
     if code == terminal.KEY_UP {
         if s.overlay_menu_selection > 0u64 {
             s.overlay_menu_selection = s.overlay_menu_selection - 1u64
@@ -700,7 +651,8 @@ fn handle_permission_key(mut s: TuiState, code: u32, tui_inbox: std.sync.Channel
                 _ => agent.PermissionMenuChoice.NoComment,
             }
             if choice is agent.PermissionMenuChoice.YesDontAsk {
-                let perm_path = "~/.blood-code/permissions.json"
+                let home: str = match std.sys.Env.var("HOME") { .Some(h) => h, .None => "" }
+                let perm_path: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), home, ".blood-code"), "permissions.json")
                 let perm_cfg: agent.PermissionConfig = agent.load_permissions(perm_path)
                 agent.persist_allow(perm_path, s.permission_tool_name, move perm_cfg)
             }

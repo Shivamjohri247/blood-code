@@ -15,8 +15,6 @@ test "tui draw renders the input line" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -73,8 +71,6 @@ test "on_key_tui quits on q when input empty" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -141,8 +137,6 @@ test "on_key_tui types q when input non-empty" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -210,8 +204,6 @@ test "on_key_tui clears input after slash command" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -279,8 +271,6 @@ test "on_key_tui clears input after model slash command" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -348,8 +338,6 @@ test "on_key_tui quits on Ctrl-D" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -415,8 +403,6 @@ test "tui update accumulates text deltas and flushes on message delta" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -487,8 +473,6 @@ test "tui update accumulates reasoning deltas separately" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -562,8 +546,6 @@ test "tui block-update streaming batches redraws" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -635,8 +617,6 @@ test "tui scrollback detaches follow_tail on up" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -708,8 +688,6 @@ test "tui reasoning_visible toggle on Ctrl+T" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -779,8 +757,6 @@ test "tui update resets reasoning_buf across turns" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -851,8 +827,6 @@ test "on_key_tui cycles permission mode on shift tab" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -929,8 +903,6 @@ test "model slash command sends SetModel to agent task" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1007,8 +979,6 @@ test "task slash command spawns subagent and sends SpawnSubagent to agent task" 
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1083,8 +1053,6 @@ test "tui update shows subagent completed on SubagentCompleted message" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1155,8 +1123,6 @@ test "theme_slash_updates_state_and_hot_swaps" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1230,8 +1196,6 @@ test "model_picker_arrow_nav_selects_model" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1311,8 +1275,6 @@ test "overlay_menu_filter_shows_highlight" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1372,8 +1334,6 @@ test "slash_autocomplete_enter_runs_highlighted" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1457,8 +1417,6 @@ test "real_path_overlay_filter_wiring" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1531,8 +1489,6 @@ test "prompt_history_up_recalls_down_advances" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1606,8 +1562,6 @@ test "tool_call_card_lifecycle" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1685,8 +1639,6 @@ test "scrollback_search_n_jumps_next_match" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1774,8 +1726,6 @@ test "clipboard_osc52_writes_when_caps" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1842,8 +1792,6 @@ test "clipboard_osc52_noop_when_no_caps" {
             permission_pending: false
             permission_tool_name: ""
             permission_tool_input: ""
-            permission_menu_visible: false
-            permission_menu_selection: 0u64
             queued_messages: []
             streaming_delta_count: 0u64
             scroll_offset: 0i64
@@ -1888,6 +1836,80 @@ test "clipboard_osc52_noop_when_no_caps" {
         let ev = terminal.Event.Key { code: 'c', mods: terminal.MOD_CTRL | terminal.MOD_SHIFT, kind: terminal.KEY_PRESS, key: 'c', us_key: .Some('c') }
         let _action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.feedback == "clipboard not supported by terminal"
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
+    }
+}
+
+test "tui yes-dont-ask persists to real home permissions path" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        std.sys.Env.Test.set("HOME", "/tmp/home_xyz")
+        try { std.sys.Fs.make_dir_all("/tmp/home_xyz/.blood-code")? } catch { _ => () }
+        let input_state = tui.TextInputState.single_line()
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: true
+            permission_tool_name: "bash"
+            permission_tool_input: "{\"command\":\"echo hi\"}"
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            overlay_menu_visible: true
+            overlay_menu_items: [
+                tui.CommandSpec { id: 1u32, title: "1. Yes", hint: "", shortcut: "1", group: "perm" },
+                tui.CommandSpec { id: 2u32, title: "2. Yes, don't ask again", hint: "", shortcut: "2", group: "perm" },
+                tui.CommandSpec { id: 3u32, title: "3. Yes, auto-allow this session", hint: "", shortcut: "3", group: "perm" },
+                tui.CommandSpec { id: 4u32, title: "4. No (+ comment)", hint: "", shortcut: "4", group: "perm" },
+            ]
+            overlay_menu_query: ""
+            overlay_menu_selection: 1u64
+            overlay_menu_mode: OverlayMenuMode.Permission
+            tui_filtered: [0u64, 1u64, 2u64, 3u64]
+            tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
+            caps: terminal.caps_from_env()
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
+        let _action = handle_permission_key(mut state, terminal.KEY_ENTER, tui_inbox_ch, perm_response_ch)
+        let path: str = std.path.join_in(std.path.host_flavor(), std.path.join_in(std.path.host_flavor(), "/tmp/home_xyz", ".blood-code"), "permissions.json")
+        let exists: bool = try { std.sys.Fs.exists(path)? } catch { _ => false }
+        assert exists == true
+        let _ = _action
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)
