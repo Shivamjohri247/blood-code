@@ -22,6 +22,14 @@ priv fn cursor_u64(c: std.json.Cursor, key: str) -> u64 {
     }
 }
 
+priv fn retry_after(raw: str) -> u64 {
+    let p: u64 = try { std.text.parse_u64(raw)? } catch { std.Malformed { .. } => 1u64, std.Overflow { .. } => 1u64 }; p
+}
+
+priv fn anthropic_rate_limited(status: u16) -> bool {
+    status == 429u16 || status == 529u16
+}
+
 pub fn translate_anthropic(mut st: AnthropicState, ev: http.SseEvent) -> Vec<agent.LlmEvent> {
     let out: Vec<agent.LlmEvent> = []
     if ev.data == "" { return out }
@@ -248,7 +256,13 @@ pub layer Anthropic(config: AnthropicConfig): agent.Provider
         let s: http.HttpStream = try { http.HttpStream.open(rq, http.StreamConfig.default())? } catch { _ => fail agent.ProviderError.Transport { detail: "stream open failed" } }
         defer http.HttpStream.close(move s)
         if !http.HttpStream.is_ok(s) {
-            fail agent.ProviderError.BadStatus { status: http.HttpStream.status(s), body: "" }
+            let status: u16 = http.HttpStream.status(s)
+            if anthropic_rate_limited(status) {
+                let raw: str = match http.HttpStream.header(s, "Retry-After") { .Some(r) => r, .None => "" };
+                let ra: u64 = retry_after(raw)
+                fail agent.ProviderError.RateLimited { retry_after: ra }
+            }
+            fail agent.ProviderError.BadStatus { status: status, body: "" }
         }
         let parser: http.SseParser = http.SseParser.new()
         let st: AnthropicState = AnthropicState { block_ids: [] }

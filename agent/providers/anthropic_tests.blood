@@ -177,3 +177,32 @@ test "anthropic message_start usage carries reasoning tokens" {
     }
     assert reasoning == 42u64
 }
+
+test "anthropic retry_after parses valid Retry-After header" {
+    assert retry_after("5") == 5u64
+    assert retry_after("120") == 120u64
+}
+
+test "anthropic retry_after returns 1 for empty string (no header)" {
+    assert retry_after("") == 1u64
+}
+
+test "anthropic retry_after returns 1 for malformed header" {
+    assert retry_after("abc") == 1u64
+    assert retry_after("  ") == 1u64
+}
+
+test "anthropic retry_after returns 1 for overflow" {
+    assert retry_after("99999999999999999999999999999") == 1u64
+}
+
+test "anthropic rate_limited true on 429 and 529" {
+    assert anthropic_rate_limited(429u16) == true
+    assert anthropic_rate_limited(529u16) == true
+}
+
+test "anthropic rate_limited false on other statuses" {
+    assert anthropic_rate_limited(200u16) == false
+    assert anthropic_rate_limited(500u16) == false
+    assert anthropic_rate_limited(428u16) == false
+}

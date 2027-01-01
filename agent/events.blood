@@ -32,6 +32,7 @@ pub enum ProviderError {
     NoKey { provider: str },
     Transport { detail: str },
     BadStatus { status: u16, body: str },
+    RateLimited { retry_after: u64 },
 }
 
 pub struct CallStart { pub id: str, pub name: str }

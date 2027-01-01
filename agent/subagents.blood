@@ -18,6 +18,7 @@ priv fn run_subagent_job(prompt: str, model: str, system: str, on_event: |LlmEve
         ProviderError.NoKey { provider } => fail ProviderError.NoKey { provider: provider }
         ProviderError.Transport { detail } => fail ProviderError.Transport { detail: detail }
         ProviderError.BadStatus { status, body } => fail ProviderError.BadStatus { status: status, body: body }
+        ProviderError.RateLimited { retry_after } => fail ProviderError.RateLimited { retry_after: retry_after }
     }
     let summary: str = ""
     for m in outcome.history {

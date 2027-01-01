@@ -4,6 +4,10 @@ pub struct OpenAiConfig { pub api_key: str, pub model: str, pub base_url: str, p
 
 pub struct OpenAiState { pub slot_idx: Vec<u64> = [], pub slot_ids: Vec<str> = [] }
 
+priv fn openai_rate_limited(status: u16) -> bool {
+    status == 429u16
+}
+
 priv fn slot_id_of(st: OpenAiState, idx: u64) -> str {
     let k: u64 = 0u64
     loop {
@@ -155,7 +159,13 @@ pub layer OpenAi(config: OpenAiConfig): agent.Provider
         let s: http.HttpStream = try { http.HttpStream.open(rq, scfg)? } catch { _ => fail agent.ProviderError.Transport { detail: "stream open failed" } }
         defer http.HttpStream.close(move s)
         if !http.HttpStream.is_ok(s) {
-            fail agent.ProviderError.BadStatus { status: http.HttpStream.status(s), body: "" }
+            let status: u16 = http.HttpStream.status(s)
+            if openai_rate_limited(status) {
+                let raw: str = match http.HttpStream.header(s, "Retry-After") { .Some(r) => r, .None => "" };
+                let ra: u64 = retry_after(raw)
+                fail agent.ProviderError.RateLimited { retry_after: ra }
+            }
+            fail agent.ProviderError.BadStatus { status: status, body: "" }
         }
         let parser: http.SseParser = http.SseParser.new()
         let st: OpenAiState = OpenAiState { slot_idx: [], slot_ids: [] }
