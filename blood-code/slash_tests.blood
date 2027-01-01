@@ -277,7 +277,7 @@ test "slash dispatch usage returns Usage action" {
 }
 
 test "cost slash shows accumulated cost and tokens" {
-    provide { std.sys.MemFs() } {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -323,6 +323,7 @@ test "cost slash shows accumulated cost and tokens" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -338,7 +339,7 @@ test "cost slash shows accumulated cost and tokens" {
 }
 
 test "usage slash shows accumulated tokens" {
-    provide { std.sys.MemFs() } {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -384,6 +385,7 @@ test "usage slash shows accumulated tokens" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -399,7 +401,7 @@ test "usage slash shows accumulated tokens" {
 }
 
 test "model slash without args shows available models for current provider" {
-    provide { std.sys.MemFs() } {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -445,6 +447,7 @@ test "model slash without args shows available models for current provider" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -459,7 +462,7 @@ test "model slash without args shows available models for current provider" {
 }
 
 test "model slash without args shows openai models for openai model" {
-    provide { std.sys.MemFs() } {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -505,6 +508,7 @@ test "model slash without args shows openai models for openai model" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -519,7 +523,7 @@ test "model slash without args shows openai models for openai model" {
 }
 
 test "model slash with name changes model_name field" {
-    provide { std.sys.MemFs() } {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -565,6 +569,7 @@ test "model slash with name changes model_name field" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -581,7 +586,7 @@ test "model slash with name changes model_name field" {
 }
 
 test "model slash with effort includes effort in message" {
-    provide { std.sys.MemFs() } {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -627,6 +632,7 @@ test "model slash with effort includes effort in message" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -643,7 +649,7 @@ test "model slash with effort includes effort in message" {
 }
 
 test "slash theme dispatches Theme action" {
-    provide { std.sys.MemFs() } {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
         let input_state = tui.TextInputState.single_line()
         let state: TuiState = TuiState {
             input_state
@@ -689,6 +695,7 @@ test "slash theme dispatches Theme action" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor

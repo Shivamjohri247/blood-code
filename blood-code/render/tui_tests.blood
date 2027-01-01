@@ -48,6 +48,7 @@ test "tui draw renders the input line" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -105,6 +106,7 @@ test "on_key_tui quits on q when input empty" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -172,6 +174,7 @@ test "on_key_tui types q when input non-empty" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -240,6 +243,7 @@ test "on_key_tui clears input after slash command" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -308,6 +312,7 @@ test "on_key_tui clears input after model slash command" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -376,6 +381,7 @@ test "on_key_tui quits on Ctrl-D" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -442,6 +448,7 @@ test "tui update accumulates text deltas and flushes on message delta" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -513,6 +520,7 @@ test "tui update accumulates reasoning deltas separately" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -587,6 +595,7 @@ test "tui block-update streaming batches redraws" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -659,6 +668,7 @@ test "tui scrollback detaches follow_tail on up" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -731,6 +741,7 @@ test "tui reasoning_visible toggle on Ctrl+T" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -801,6 +812,7 @@ test "tui update resets reasoning_buf across turns" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -872,6 +884,7 @@ test "on_key_tui cycles permission mode on shift tab" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -949,6 +962,7 @@ test "model slash command sends SetModel to agent task" {
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -1026,6 +1040,7 @@ test "task slash command spawns subagent and sends SpawnSubagent to agent task" 
         search_query: ""
         search_matches: []
         search_cursor: 0u64
+        caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -1103,6 +1118,7 @@ test "tui update shows subagent completed on SubagentCompleted message" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1172,6 +1188,7 @@ test "theme_slash_updates_state_and_hot_swaps" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1246,6 +1263,7 @@ test "model_picker_arrow_nav_selects_model" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1326,6 +1344,7 @@ test "overlay_menu_filter_shows_highlight" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1386,6 +1405,7 @@ test "slash_autocomplete_enter_runs_highlighted" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1470,6 +1490,7 @@ test "prompt_history_up_recalls_down_advances" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1544,6 +1565,7 @@ test "tool_call_card_lifecycle" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1622,6 +1644,7 @@ test "scrollback_search_n_jumps_next_match" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor
@@ -1655,6 +1678,142 @@ test "scrollback_search_n_jumps_next_match" {
         let _action5 = on_key_tui(mut state, ev_n2, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
         assert state.search_cursor == 0u64
 
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
+    }
+}
+
+test "clipboard_osc52_writes_when_caps" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        input_state.set_text("secret text")
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
+            tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
+            caps: terminal.Caps { color: std.sys.ColorDepth.Truecolor, glyphs: terminal.Glyphs.Block, glyph_override: false, osc52: true, mux: terminal.Mux.None }
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
+        let ev = terminal.Event.Key { code: 'c', mods: terminal.MOD_CTRL | terminal.MOD_SHIFT, kind: terminal.KEY_PRESS, key: 'c', us_key: .Some('c') }
+        let _action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.feedback == "copied"
+        terminal.WakeChannel.close(wake)
+        std.sync.Channel.release(move agent_cmd_ch)
+        std.sync.Channel.release(move tui_inbox_ch)
+        std.sync.Channel.release(move perm_response_ch)
+    }
+}
+
+test "clipboard_osc52_noop_when_no_caps" {
+    provide { std.os.Libc, terminal.TermWakeCtlSys, std.sys.Poll = std.sys.Poll.Live, std.sys.Clock = std.sys.Clock.Live, std.sys.Fs = std.sys.MemFs, std.sys.Net = std.sys.Net.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.TlsRoots.Live, std.sys.Random.Live, std.sys.Dns.Memory, std.sys.Process = std.sys.SystemProcess, terminal.TermWakeSys, std.sys.Env = std.sys.Env.Test, agent.Provider = agent.ScriptedProvider([]) } {
+        let input_state = tui.TextInputState.single_line()
+        input_state.set_text("secret text")
+        let state: TuiState = TuiState {
+            input_state
+            messages: []
+            is_agent_running: false
+            model_name: "test-model"
+            input_height: 3u16
+            reasoning_visible: false
+            reasoning_buf: ""
+            permission_pending: false
+            permission_tool_name: ""
+            permission_tool_input: ""
+            permission_menu_visible: false
+            permission_menu_selection: 0u64
+            queued_messages: []
+            streaming_delta_count: 0u64
+            scroll_offset: 0i64
+            follow_tail: true
+            permission_mode: agent.PermissionMode.Auto
+            input_tokens: 0u64
+            output_tokens: 0u64
+            reasoning_tokens: 0u64
+            cost_estimate: 0.0f64
+            feedback: ""
+            session_mode: ""
+            session_git_branch: ""
+            session_worktree: ""
+            session_name: ""
+            session_id: ""
+            session_dir: ""
+            cwd: ""
+            subagents: []
+            overlay_menu_visible: false
+            overlay_menu_items: []
+            overlay_menu_query: ""
+            overlay_menu_selection: 0u64
+            overlay_menu_mode: OverlayMenuMode.Slash
+            tui_filtered: []
+            tool_calls: []
+            prompt_history: []
+            history_idx: -1i64
+            search_mode: false
+            search_query: ""
+            search_matches: []
+            search_cursor: 0u64
+            caps: terminal.Caps { color: std.sys.ColorDepth.Truecolor, glyphs: terminal.Glyphs.Block, glyph_override: false, osc52: false, mux: terminal.Mux.None }
+            theme_base: "dark"
+            theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
+            color_depth: std.sys.ColorDepth.Truecolor
+        }
+        let wake = terminal.WakeChannel.open()
+        let _waker = wake.waker()
+        let agent_cmd_ch: std.sync.Channel<AgentCmd> = std.sync.Channel.new<AgentCmd>(4u64)
+        let tui_inbox_ch: std.sync.Channel<TuiMsg> = std.sync.Channel.new<TuiMsg>(16u64)
+        let perm_response_ch: std.sync.Channel<agent.PermissionMenuChoice> = std.sync.Channel.new<agent.PermissionMenuChoice>(1u64)
+        let ev = terminal.Event.Key { code: 'c', mods: terminal.MOD_CTRL | terminal.MOD_SHIFT, kind: terminal.KEY_PRESS, key: 'c', us_key: .Some('c') }
+        let _action = on_key_tui(mut state, ev, agent_cmd_ch, tui_inbox_ch, perm_response_ch)
+        assert state.feedback == "clipboard not supported by terminal"
         terminal.WakeChannel.close(wake)
         std.sync.Channel.release(move agent_cmd_ch)
         std.sync.Channel.release(move tui_inbox_ch)

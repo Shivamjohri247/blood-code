@@ -409,6 +409,7 @@ test "mutation proof: resume meta wiring required for tui state" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
             theme_base: "dark"
             theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
             color_depth: std.sys.ColorDepth.Truecolor

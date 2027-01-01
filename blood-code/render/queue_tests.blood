@@ -48,6 +48,7 @@ test "tui queues message when agent running" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -116,6 +117,7 @@ test "tui drains queue after agent finishes" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
@@ -184,6 +186,7 @@ test "tui clears queue on agent error" {
             search_query: ""
             search_matches: []
             search_cursor: 0u64
+            caps: terminal.caps_from_env()
         theme_base: "dark"
         theme: tui.Theme.from(ui.tokens.Theme.Dark, std.sys.ColorDepth.Truecolor)
         color_depth: std.sys.ColorDepth.Truecolor
