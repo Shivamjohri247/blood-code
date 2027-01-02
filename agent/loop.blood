@@ -39,7 +39,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
                 ProviderError.Transport { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
                 ProviderError.BadStatus { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
                 ProviderError.RateLimited { retry_after } => {
-                    if retries >= policy.max_retries { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+                    if retries >= policy.max_retries { drop_pool(move current_pool); fail ProviderError.Transport { detail: "rate limited after retries" } }
                     let next: u64 = retries + 1u64
                     let delay: u64 = if retry_after > 0u64 { retry_after } else { policy.base_delay_s * (1u64 << (next - 1u64)) }
                     let capped: u64 = if delay > policy.cap_s { policy.cap_s } else { delay }
