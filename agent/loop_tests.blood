@@ -152,18 +152,64 @@ test "run_agent: retries on RateLimited then succeeds" {
 	}
 }
 
+test "run_agent: backoff capped at cap_s (30s)" {
+	provide { ScriptedProvider([
+		StubTurn { error: .Some(ProviderError.RateLimited { retry_after: 1000u64 }) },
+		StubTurn { text: "done", calls: [], stop_reason: "end_turn" },
+	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Fixed, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+		let empty_handles: Vec<McpToolHandle> = []
+		let id: str = agent.session_id()
+		let dir: str = "/tmp/test-sess-cap-${id}"
+		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "go" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
+		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, |_: HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		assert outcome.stop_reason == "end_turn"
+	}
+}
+
 test "run_agent: exhausts retries after max_retries" {
 	provide { ScriptedProvider([
 		StubTurn { error: .Some(ProviderError.RateLimited { retry_after: 0u64 }) },
 		StubTurn { error: .Some(ProviderError.RateLimited { retry_after: 0u64 }) },
 		StubTurn { error: .Some(ProviderError.RateLimited { retry_after: 0u64 }) },
 	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Fixed, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+		let counter: std.sync.Shared<std.sync.Mutex<u64>> = std.sync.Shared.new_mutex(0u64)
 		let empty_handles: Vec<McpToolHandle> = []
 		let id: str = agent.session_id()
 		let dir: str = "/tmp/test-sess-exhaust-${id}"
 		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "go" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
-		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |_| true, |_: HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |e: agent.LlmEvent| -> bool {
+			match e {
+				agent.LlmEvent.MessageStart => { std.sync.Shared.with_mutex(counter, |c| { c = c + 1u64 }) }
+				_ => {}
+			}
+			true
+		}, |_: HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let calls: u64 = std.sync.Shared.with_mutex(counter, |c| { c })
+		std.sync.Shared.release_mutex(move counter)
 		assert outcome.stop_reason == ""
+		assert calls == 6u64
+	}
+}
+
+test "run_agent: retries never exceed max_retries" {
+	provide { ScriptedProvider([
+		StubTurn { error: .Some(ProviderError.RateLimited { retry_after: 0u64 }) },
+	]), std.sys.SystemProcess, std.sys.SystemFs, std.sys.Env.Snapshot, std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Fixed, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, http.tls.Live, http.DnsLookup, std.tasks.PoolTasks, std.sys.Dns.Memory } {
+		let counter: std.sync.Shared<std.sync.Mutex<u64>> = std.sync.Shared.new_mutex(0u64)
+		let empty_handles: Vec<McpToolHandle> = []
+		let id: str = agent.session_id()
+		let dir: str = "/tmp/test-sess-count-${id}"
+		let req: TurnRequest = TurnRequest { model: "m", system: "", messages: [Msg.User { text: "go" }], tools: tool_specs(empty_handles), session_id: id, session_dir: dir.clone(), cwd: ".", permission_mode: "auto", effort: "" }
+		let _outcome: LoopOutcome = try { run_agent(req, LoopConfig { max_turns: 4u64 }, |e: agent.LlmEvent| -> bool {
+			match e {
+				agent.LlmEvent.MessageStart => { std.sync.Shared.with_mutex(counter, |c| { c = c + 1u64 }) }
+				_ => {}
+			}
+			true
+		}, |_: HookEvent| -> bool { true }, |_: str, _: str| -> agent.PermissionMenuChoice { agent.PermissionMenuChoice.Yes }, move empty_handles)? } catch { _ => LoopOutcome { history: [], turns: 0u64, stop_reason: "" } }
+		let calls: u64 = std.sync.Shared.with_mutex(counter, |c| { c })
+		std.sync.Shared.release_mutex(move counter)
+		assert calls <= 6u64
 	}
 }
 

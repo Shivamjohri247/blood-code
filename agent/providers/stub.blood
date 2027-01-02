@@ -12,8 +12,8 @@ pub layer ScriptedProvider(script: Vec<StubTurn>): agent.Provider {
         })
         let j: u64 = if idx < script.len() { idx } else { script.len() - 1u64 }
         let turn: StubTurn = script[j].clone()
-        if turn.error is .Some(e) { fail e }
         on_event(agent.LlmEvent.MessageStart)
+        if turn.error is .Some(e) { fail e }
         if turn.text != "" { on_event(agent.LlmEvent.TextDelta { text: turn.text.clone() }) }
         for c in turn.calls {
             on_event(agent.LlmEvent.ToolUseStart { id: c.id.clone(), name: c.name.clone() })
