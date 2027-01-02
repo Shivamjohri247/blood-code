@@ -1,18 +1,18 @@
 namespace agent
 
-pub struct StubTurn { pub text: str = "", pub calls: Vec<ToolCall> = [], pub stop_reason: str = "end_turn" }
+pub struct StubTurn { pub text: str = "", pub calls: Vec<ToolCall> = [], pub stop_reason: str = "end_turn", pub error: Option<ProviderError> = .None }
 
 pub layer ScriptedProvider(script: Vec<StubTurn>): agent.Provider {
+    let state: std.sync.Shared<std.sync.Mutex<CounterState>> = std.sync.Shared.new_mutex(CounterState { next: 0u64 })
     fn stream(req: agent.TurnRequest, on_event: |agent.LlmEvent| -> bool) -> agent.TurnResult fails { agent.ProviderError } {
-        let turn_idx: u64 = 0u64
-        for m in req.messages {
-            match m {
-                agent.Msg.Assistant { .. } => turn_idx = turn_idx + 1u64
-                _ => {}
-            }
-        }
-        let idx: u64 = if turn_idx < script.len() { turn_idx } else { script.len() - 1u64 }
-        let turn: StubTurn = script[idx].clone()
+        let idx: u64 = std.sync.Shared.with_mutex(state, |s| {
+            let i: u64 = s.next
+            s.next = s.next + 1u64
+            i
+        })
+        let j: u64 = if idx < script.len() { idx } else { script.len() - 1u64 }
+        let turn: StubTurn = script[j].clone()
+        if turn.error is .Some(e) { fail e }
         on_event(agent.LlmEvent.MessageStart)
         if turn.text != "" { on_event(agent.LlmEvent.TextDelta { text: turn.text.clone() }) }
         for c in turn.calls {
@@ -25,3 +25,6 @@ pub layer ScriptedProvider(script: Vec<StubTurn>): agent.Provider {
         agent.TurnResult { text: turn.text, reasoning: "", calls: turn.calls, stop_reason: turn.stop_reason, input_tokens: 0u64, output_tokens: 0u64, reasoning_tokens: 0u64 }
     }
 }
+
+@derive(std.Copy)
+pub struct CounterState { pub next: u64 }

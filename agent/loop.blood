@@ -3,9 +3,12 @@ namespace agent
 @derive(std.Copy)
 pub struct LoopConfig { pub max_turns: u64 = 8u64 }
 
+@derive(std.Copy)
+pub struct RetryPolicy { pub max_retries: u64 = 5u64, pub base_delay_s: u64 = 1u64, pub cap_s: u64 = 30u64 }
+
 pub struct LoopOutcome { pub history: Vec<Msg>, pub turns: u64, pub stop_reason: str }
 
-pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, on_ask: |str, str| -> agent.PermissionMenuChoice, move pool: McpPool) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, on_ask: |str, str| -> agent.PermissionMenuChoice, move pool: McpPool, policy: RetryPolicy = RetryPolicy { }) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let model: str = req.model
     let system: str = req.system
     let tools: Vec<ToolSpec> = tool_specs(pool.handles)
@@ -28,13 +31,23 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
             ProviderError.RateLimited { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "compress failed" } }
         }
         let turn_req: TurnRequest = TurnRequest { model: model.clone(), system: system.clone(), messages: compressed.clone(), tools: tools.clone(), session_id: req.session_id.clone(), session_dir: req.session_dir.clone(), cwd: req.cwd.clone(), permission_mode: req.permission_mode.clone(), effort: req.effort.clone() }
-        let result: TurnResult = try {
-            Provider.stream(turn_req, on_event)?
-        } catch {
-            ProviderError.NoKey { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
-            ProviderError.Transport { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
-            ProviderError.BadStatus { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
-            ProviderError.RateLimited { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+        let result: TurnResult = loop (retries: u64 = 0u64) {
+            let stream_result: TurnResult = try {
+                Provider.stream(turn_req, on_event)?
+            } catch {
+                ProviderError.NoKey { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+                ProviderError.Transport { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+                ProviderError.BadStatus { .. } => { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+                ProviderError.RateLimited { retry_after } => {
+                    if retries >= policy.max_retries { drop_pool(move current_pool); fail ProviderError.Transport { detail: "stream error" } }
+                    let next: u64 = retries + 1u64
+                    let delay: u64 = if retry_after > 0u64 { retry_after } else { policy.base_delay_s * (1u64 << (next - 1u64)) }
+                    let capped: u64 = if delay > policy.cap_s { policy.cap_s } else { delay }
+                    std.sys.Clock.sleep(std.time.seconds(capped.to_i64()))
+                    continue(next)
+                }
+            }
+            break stream_result
         }
         history = compressed
         history.push(Msg.Assistant { text: result.text.clone(), calls: result.calls.clone() })
@@ -76,7 +89,7 @@ pub fn run_agent_pool(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent|
     LoopOutcome { history: history, turns: turns, stop_reason: stop_reason }
 }
 
-pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, on_ask: |str, str| -> agent.PermissionMenuChoice, move handles: Vec<McpToolHandle>) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
+pub fn run_agent(req: TurnRequest, config: LoopConfig, on_event: |LlmEvent| -> bool, hook_handler: |HookEvent| -> bool, on_ask: |str, str| -> agent.PermissionMenuChoice, move handles: Vec<McpToolHandle>, policy: RetryPolicy = RetryPolicy { }) -> LoopOutcome needs { Provider, std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Net, std.sys.Poll, std.sys.Clock, http.Tls, http.HostLookup, std.tasks.Tasks } fails { ProviderError } {
     let pool: McpPool = McpPool { handles: handles, connections: [] }
-    run_agent_pool(req, config, on_event, hook_handler, on_ask, move pool)?
+    run_agent_pool(req, config, on_event, hook_handler, on_ask, move pool, policy)?
 }
